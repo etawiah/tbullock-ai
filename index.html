@@ -21,13 +21,106 @@
 
     <title>🍹 Tom Bullock - Home AI personal mixologist</title>
 
+    <!-- Apply stored/system theme before first paint to avoid a light flash -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('darkMode');
+          var dark = saved !== null
+            ? saved === 'true'
+            : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.classList.toggle('dark-mode', dark);
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+
     <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f5f5;
+        --surface: #ffffff;
+        --surface-muted: #f9fafb;
+        --surface-hover: #f3f4f6;
+        --text: #111827;
+        --text-secondary: #4b5563;
+        --text-muted: #6b7280;
+        --text-faint: #9ca3af;
+        --border: #e5e7eb;
+        --border-strong: #d1d5db;
+        --input-bg: #ffffff;
+        --track: #e5e7eb;
+        --accent: #667eea;
+        --header-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --warning-bg: #fef3c7;
+        --warning-border: #fbbf24;
+        --info-bg: #eef2ff;
+        --info-text: #3730a3;
+        --success-bg: #ecfdf5;
+        --success-text: #065f46;
+        --selected-bg: #eff6ff;
+        --overlay-btn-bg: rgba(0, 0, 0, 0.05);
+        --overlay-btn-bg-hover: rgba(0, 0, 0, 0.1);
+        --shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        --tab-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+        --disabled: #d1d5db;
+        --chat-assistant-bg: #ffffff;
+        --chat-assistant-text: #111827;
+        --status-info: #2563eb;
+        --status-ok: #047857;
+        --error-bg: #fef2f2;
+        --error-text: #991b1b;
+        --error-border: #fecaca;
+      }
+
+      html.dark-mode {
+        color-scheme: dark;
+        --bg: #12121f;
+        --surface: #1e1e32;
+        --surface-muted: #26263e;
+        --surface-hover: #32324c;
+        --text: #e8e8f0;
+        --text-secondary: #c4c4d6;
+        --text-muted: #a0a0b8;
+        --text-faint: #8b8ba3;
+        --border: #3d3d5c;
+        --border-strong: #4a4a6a;
+        --input-bg: #2d2d44;
+        --track: #3d3d5c;
+        --accent: #8b8cf0;
+        --header-gradient: linear-gradient(135deg, #4c4a8a 0%, #5a3d7a 100%);
+        --warning-bg: #3d3420;
+        --warning-border: #b45309;
+        --info-bg: #2a2a4a;
+        --info-text: #c7d2fe;
+        --success-bg: #16382c;
+        --success-text: #6ee7b7;
+        --selected-bg: #1e3a5f;
+        --overlay-btn-bg: rgba(255, 255, 255, 0.1);
+        --overlay-btn-bg-hover: rgba(255, 255, 255, 0.18);
+        --shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+        --tab-shadow: 0 -2px 10px rgba(0, 0, 0, 0.35);
+        --disabled: #4b4b66;
+        --chat-assistant-bg: #26263e;
+        --chat-assistant-text: #e8e8f0;
+        --status-info: #93c5fd;
+        --status-ok: #6ee7b7;
+        --error-bg: rgba(239, 68, 68, 0.18);
+        --error-text: #fecaca;
+        --error-border: rgba(252, 165, 165, 0.35);
+      }
+
       * {
         margin: 0;
         padding: 0;
         box-sizing: border-box;
         /* #20: Prevent double-tap zoom */
         touch-action: manipulation;
+      }
+
+      html, body {
+        background: var(--bg);
+        color: var(--text);
       }
 
       body {
@@ -45,6 +138,8 @@
         width: 100vw;
         height: 100dvh;
         overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
       }
 
       /* #1: Ensure minimum 16px font size on mobile to prevent iOS zoom */
@@ -58,28 +153,23 @@
         }
       }
 
-      /* #7: Dark mode theming */
-      body.dark-mode {
-        background: #1a1a2e;
-        color: #e0e0e0;
+      /* Theme-aware form controls (inline styles still win for layout) */
+      input:not([type="checkbox"]):not([type="radio"]),
+      select,
+      textarea {
+        background: var(--input-bg);
+        color: var(--text);
+        border-color: var(--border-strong);
       }
 
-      body.dark-mode #root {
-        background: #1a1a2e;
+      input::placeholder,
+      textarea::placeholder {
+        color: var(--text-faint);
       }
 
-      /* Dark mode overrides for common elements */
-      body.dark-mode input:not([type="checkbox"]):not([type="radio"]),
-      body.dark-mode select,
-      body.dark-mode textarea {
-        background: #2d2d44;
-        color: #e0e0e0;
-        border-color: #3d3d5c;
-      }
-
-      body.dark-mode input::placeholder,
-      body.dark-mode textarea::placeholder {
-        color: #888;
+      option {
+        background: var(--input-bg);
+        color: var(--text);
       }
 
       /* #5: Pull-to-refresh spinner animation */
