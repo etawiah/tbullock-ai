@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   CAMERA_CONSTRAINT_TRIES,
+  GESTURE_CAMERA_CONSTRAINTS,
   attachStreamToVideo,
+  beginUserMedia,
   cameraErrorMessage,
   isCameraApiAvailable,
   prepareVideoElement,
   requestCameraStream,
-  stopStream
+  stopStream,
+  timeoutError,
+  withTimeout
 } from './camera.js'
 
 describe('prepareVideoElement', () => {
@@ -63,33 +67,55 @@ describe('requestCameraStream', () => {
   })
 })
 
+describe('beginUserMedia', () => {
+  it('calls getUserMedia before returning a promise (user-gesture safe)', () => {
+    let called = false
+    const getUserMedia = vi.fn(() => {
+      called = true
+      return new Promise(() => {})
+    })
+    const pending = beginUserMedia(getUserMedia)
+    expect(called).toBe(true)
+    expect(getUserMedia).toHaveBeenCalledTimes(1)
+    expect(getUserMedia).toHaveBeenCalledWith(GESTURE_CAMERA_CONSTRAINTS)
+    expect(pending).toBeInstanceOf(Promise)
+  })
+})
+
+describe('withTimeout', () => {
+  it('rejects with a named TimeoutError when the step never settles', async () => {
+    await expect(withTimeout(new Promise(() => {}), 'permission/getUserMedia', 20)).rejects.toMatchObject({
+      name: 'TimeoutError',
+      step: 'permission/getUserMedia',
+      message: "Camera didn't start (waiting on permission/getUserMedia)"
+    })
+  })
+
+  it('resolves when the step finishes in time', async () => {
+    await expect(withTimeout(Promise.resolve('ok'), 'video.play', 50)).resolves.toBe('ok')
+  })
+})
+
 describe('attachStreamToVideo', () => {
-  it('prepares the element, waits for metadata, then plays', async () => {
-    const listeners = {}
+  it('plays immediately without waiting on loadedmetadata first', async () => {
     const video = {
-      readyState: 0,
+      readyState: 2,
       srcObject: null,
       playsInline: false,
       muted: false,
       autoplay: false,
       controls: true,
       setAttribute() {},
-      addEventListener(name, fn) {
-        listeners[name] = fn
-      },
-      removeEventListener(name) {
-        delete listeners[name]
-      },
+      addEventListener() {},
+      removeEventListener() {},
       play: vi.fn(async () => {})
     }
     const stream = { id: 'cam' }
 
-    const pending = attachStreamToVideo(video, stream)
+    await attachStreamToVideo(video, stream)
     expect(video.srcObject).toBe(stream)
     expect(video.muted).toBe(true)
     expect(video.playsInline).toBe(true)
-    listeners.loadedmetadata()
-    await pending
     expect(video.play).toHaveBeenCalledTimes(1)
   })
 })
@@ -105,6 +131,11 @@ describe('cameraErrorMessage', () => {
   it('maps html5-qrcode string errors onto the same messages', () => {
     expect(cameraErrorMessage('Error getting userMedia, error = NotAllowedError')).toMatch(/permission denied/i)
     expect(cameraErrorMessage('Camera access is only supported in secure context like https or localhost.')).toMatch(/blocked|HTTPS|secure/i)
+  })
+
+  it('names the hung start step and offers the photo fallback', () => {
+    expect(cameraErrorMessage(timeoutError('video.play'))).toMatch(/waiting on video\.play/i)
+    expect(cameraErrorMessage(timeoutError('permission/getUserMedia'))).toMatch(/Take a photo/i)
   })
 })
 

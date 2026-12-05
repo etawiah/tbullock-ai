@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - Scan hangs on Firefox Android after Allow
+- Live camera now uses **one** `getUserMedia` stream from the Scan tap; decode frames from that `<video>` (BarcodeDetector or ZXing). Do not call `Html5Qrcode.start()` / `getCameras()` (those open a second stream that hangs on some Firefox Android devices after permission is granted)
+- Each start step has an ~8s timeout and an on-screen stage name (`permission/getUserMedia`, `video.play`, `barcode decoder`)
+- **Take a photo of the barcode** (`<input type="file" accept="image/*" capture="environment">`) is always available and is highlighted when live camera times out
+
 ### Fixed - Scan camera black rectangle (Firefox)
 - html5-qrcode fallback (Firefox for Android has no `BarcodeDetector`) now starts in an in-flow preview with a real width and height, not an `absolute; inset: 0` overlay that collapses when the library sets `position: relative`
 - `Html5Qrcode.start({ facingMode: 'environment' })` falls back to the first camera from `Html5Qrcode.getCameras()`; do not pass `aspectRatio` (that `applyConstraints` call can black the preview)

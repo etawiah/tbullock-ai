@@ -231,7 +231,7 @@ This creates `public/icon-192.png` and `public/icon-512.png` from `public/favico
 4. If that barcode is already on an inventory item, bump its bottle quantity (this also adds one full bottle to remaining volume when size is known)
 5. If it's new, the app looks it up (saved catalog → Open Food Facts → UPCitemdb trial) and prefills name, brand, and spirit type
 6. Confirm or edit the form, then **Done**. Confirmed barcodes are remembered so the next scan is instant
-7. Allow camera access if prompted (Firefox, Safari, or Chrome). You can always type the barcode instead. If the preview is blank, tap **Enable camera**.
+7. Allow camera access if prompted (Firefox, Safari, or Chrome). If live camera stalls, tap **Take a photo of the barcode** (uses the phone camera app) or type the numbers. You can also tap **Enable camera** to retry.
 
 ### Creating Custom Recipes
 

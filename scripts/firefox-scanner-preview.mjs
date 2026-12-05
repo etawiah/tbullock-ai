@@ -66,7 +66,7 @@ async function captureFirefoxAndroidPreview(origin) {
     await page.getByTestId('barcode-scanner').waitFor({ timeout: 10000 })
     await page.getByTestId('manual-barcode').waitFor()
 
-    const video = page.locator('[data-testid="html5-scanner"] video')
+    const video = page.locator('[data-testid="scanner-video"]')
     try {
       await video.first().waitFor({ timeout: 15000 })
     } catch {
@@ -75,12 +75,12 @@ async function captureFirefoxAndroidPreview(origin) {
     }
 
     await page.waitForFunction(() => {
-      const node = document.querySelector('[data-testid="html5-scanner"] video')
+      const node = document.querySelector('[data-testid="scanner-video"]')
       return Boolean(node && !node.paused && node.readyState >= 2 && node.videoWidth > 0)
     }, undefined, { timeout: 20000 })
 
     const stats = await page.evaluate(() => {
-      const node = document.querySelector('[data-testid="html5-scanner"] video')
+      const node = document.querySelector('[data-testid="scanner-video"]')
       const box = node?.getBoundingClientRect()
       const preview = document.querySelector('[data-testid="scanner-preview"]')?.getBoundingClientRect()
       return {
