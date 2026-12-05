@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, memo } from 'react'
+import { flushSync } from 'react-dom'
 import MenuEditor from './components/MenuEditor'
 import BottomTabBar from './components/BottomTabBar'
 import BarcodeScanner, { ExistingBottleSheet } from './components/BarcodeScanner'
@@ -1779,7 +1780,9 @@ function App() {
     setFabMenuOpen(false)
     setMaintenanceMenuOpen(false)
     setScanMatch(null)
-    setScanOpen(true)
+    flushSync(() => {
+      setScanOpen(true)
+    })
   }
 
   const openAddItemModal = (preset = null, options = {}) => {
@@ -1903,7 +1906,7 @@ function App() {
     if (shouldPersist && newInventory) {
       await saveInventory(newInventory, { keepEditing: true })
       closeAddItemModal()
-      setScanOpen(true)
+      openScanner()
       return
     }
     // Clear form for next item
@@ -2687,6 +2690,7 @@ function App() {
                 <div style={{ display: 'flex', gap: '8px', position: 'relative', alignItems: 'center' }}>
                   <button
                     onClick={openScanner}
+                    data-testid="scan-inventory"
                     style={{
                       background: '#10b981',
                       color: 'white',

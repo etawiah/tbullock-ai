@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:scanner-firefox": "node scripts/firefox-scanner-preview.mjs",
     "deploy": "npm run deploy:app && npm run deploy:menu",
     "deploy:app": "npm run build && wrangler pages deploy dist --project-name=ai-bartender",
     "deploy:menu": "wrangler pages deploy barmenu-public --project-name=barmenu",
@@ -22,6 +23,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@vitejs/plugin-react": "^4.3.4",
     "sharp": "^0.34.5",
     "vite": "^5.4.11",

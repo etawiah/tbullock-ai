@@ -70,6 +70,7 @@ const BottomTabBar = memo(function BottomTabBar({
               padding: '0'
             }}
             title={tab.label}
+            data-testid={`tab-${tab.id}`}
           >
             <span style={{ fontSize: '20px', lineHeight: '1' }}>{tab.icon}</span>
             <span style={{
