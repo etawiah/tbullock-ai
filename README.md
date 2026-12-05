@@ -14,7 +14,8 @@ An AI-powered home bartender assistant that helps you manage your bar inventory,
 - **Ingredient Substitutions**: Suggests swaps when you're missing ingredients
 
 ### 📦 Advanced Inventory Management
-- **Structured Tracking**: Track bottle type, brand, name, proof, size, and remaining amount
+- **Structured Tracking**: Track bottle type, brand, name, proof, size, remaining amount, barcode, and bottle quantity
+- **Barcode Scanning**: Scan a UPC/EAN from a phone camera (or type it) to add a bottle or bump quantity if it's already in inventory
 - **Smart Ingredient Matching**:
   - Exact matching for specific spirits (Prosecco, Champagne)
   - Category matching for wines (Red Wine matches Merlot, Cabernet, etc.)
@@ -136,8 +137,11 @@ npm install
 
    # Optional but recommended: Groq API key for fallback
    wrangler secret put GROQ_API_KEY
+
+   # Optional: paid UPCitemdb key. Leave unset to use the free trial lookup.
+   # wrangler secret put UPCITEMDB_API_KEY
    ```
-   Paste each API key when prompted.
+   Paste each API key when prompted. Do not commit API keys — this repo is public.
 
 5. **Deploy the Worker:**
    ```bash
@@ -224,10 +228,19 @@ This creates `public/icon-192.png` and `public/icon-512.png` from `public/favico
 
 **Method 2: Inventory Tab**
 1. Navigate to Inventory
-2. Tap "Add Item" button
+2. Tap **Edit**, then **Add Item**
 3. Fill in details (Type, Brand, Name, Proof, Size, Amount)
 4. Tap "Generate Flavor Notes" for AI descriptions
 5. Save
+
+**Method 3: Scan a bottle barcode (phone)**
+1. Open Inventory (HTTPS is required for the camera; bartender.tawiah.net already uses it)
+2. Tap **Scan** — or use **Scan bottle** on the mobile + menu
+3. Point the camera at the UPC/EAN, or type the numbers and tap **Look up**
+4. If that barcode is already on an inventory item, bump its bottle quantity (this also adds one full bottle to remaining volume when size is known)
+5. If it's new, the app looks it up (saved catalog → Open Food Facts → UPCitemdb trial) and prefills name, brand, and spirit type
+6. Confirm or edit the form, then **Done**. Confirmed barcodes are remembered so the next scan is instant
+7. Allow camera access in Safari or Chrome if prompted. You can always type the barcode instead.
 
 ### Creating Custom Recipes
 
@@ -298,6 +311,8 @@ To change models, edit the API endpoints in `worker/worker.js`.
 | **Cloudflare Workers** | 100,000 req/day | API backend |
 | **Cloudflare KV** | 100,000 reads/day, 1,000 writes/day | Data storage |
 | **Cloudflare Pages** | Unlimited | Frontend hosting |
+| **Open Food Facts** | ~15 barcode reads/min | Free public product database; no key |
+| **UPCitemdb trial** | 100 requests/day | Free, no signup. Optional paid key via `UPCITEMDB_API_KEY` |
 
 These limits are more than sufficient for personal use!
 
@@ -336,6 +351,7 @@ npm run preview          # Preview production build
 npm run worker:dev       # Start worker locally
 npm run worker:deploy    # Deploy worker to Cloudflare
 npm run deploy           # Build and deploy everything
+npm test                 # Run unit tests (barcode lookup and inventory migration)
 ```
 
 ## 🏗️ Architecture
@@ -353,7 +369,8 @@ npm run deploy           # Build and deploy everything
 - **AI Integration**: Dual-provider fallback (Gemini → Groq)
 - **Endpoints**:
   - `/api/chat` - Conversational AI with inventory context
-  - `/api/inventory` - CRUD operations for bottles
+  - `/api/inventory` - CRUD operations for bottles (also stores confirmed barcodes)
+  - `/api/barcode-lookup` - Bottle barcode lookup (catalog, Open Food Facts, UPCitemdb)
   - `/api/recipes` - Custom recipe management
   - `/api/shopping` - Shopping list sync
   - `/api/flavor-notes` - Batch AI generation
@@ -385,7 +402,11 @@ UI Re-render
 | File | Purpose |
 |------|---------|
 | `src/App.jsx` | Main React component (3600+ lines) |
+| `src/inventory.js` | Inventory item shape, including barcode fields |
+| `src/components/BarcodeScanner.jsx` | Camera + manual barcode entry |
+| `shared/barcode.js` | Barcode normalization, matching, and quantity bumping |
 | `worker/worker.js` | Cloudflare Worker API |
+| `worker/barcodeLookup.js` | Open Food Facts / UPCitemdb lookup and barcode catalog |
 | `public/favicon.svg` | Purple moon icon source |
 | `public/manifest.json` | PWA configuration |
 | `scripts/generate-icons.js` | PNG icon generation from SVG |
@@ -420,7 +441,6 @@ Contributions are welcome! Areas for improvement:
 - Voice input for mobile
 - Recipe sharing (QR codes, export)
 - Cocktail photos and garnish library
-- Barcode scanning for adding bottles
 - Analytics dashboard
 
 Please open an issue or PR on GitHub.

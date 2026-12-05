@@ -1,6 +1,21 @@
 import React, { useState, useEffect, useRef, memo } from 'react'
 import MenuEditor from './components/MenuEditor'
 import BottomTabBar from './components/BottomTabBar'
+import BarcodeScanner, { ExistingBottleSheet } from './components/BarcodeScanner'
+import {
+  SPIRIT_TYPES,
+  countItemsMissingFlavorNotes,
+  createEmptyInventoryItem,
+  ensureInventoryShape,
+  shouldSkipFlavorNotes
+} from './inventory'
+import {
+  bumpBottleCount,
+  findInventoryByBarcode,
+  normalizeBarcode,
+  parseBottleCount,
+  productToInventoryItem
+} from '../shared/barcode.js'
 
 // Unit conversion utilities
 const ozToMl = (oz) => oz * 29.5735
@@ -81,81 +96,6 @@ const getStockLevel = (current, total) => {
   return { level: 'good', label: '🟢 Good', color: '#10b981' }
 }
 
-const SPIRIT_TYPES = [
-  'Aperitif',
-  'Beer',
-  'Bitters',
-  'Bourbon',
-  'Brandy',
-  'Cognac',
-  'Digestif',
-  'Garnish',
-  'Gin',
-  'Liqueur',
-  'Mezcal',
-  'Mixer',
-  'Rum',
-  'Rye',
-  'Scotch',
-  'Syrup',
-  'Tequila',
-  'Tool',
-  'Vermouth',
-  'Vodka',
-  'Whiskey',
-  'Wine',
-  'Other'
-]
-
-const createEmptyInventoryItem = () => ({
-  type: 'Vodka', // Default to Vodka as most common spirit
-  brand: '',
-  name: '',
-  proof: '',
-  bottleSizeMl: '',
-  amountRemaining: '',
-  flavorNotes: ''
-})
-
-const normalizeInventoryItem = (item) => {
-  if (!item || typeof item !== 'object') {
-    return createEmptyInventoryItem()
-  }
-
-  const rawType = item.type ? String(item.type) : ''
-  const normalizedType = rawType ? rawType : 'Other'
-  const hasExplicitAmount = item.amountRemaining === 0 || Boolean(item.amountRemaining)
-  const amountFromLegacy = !hasExplicitAmount && item.quantity ? String(item.quantity) : ''
-
-  return {
-    type: SPIRIT_TYPES.includes(normalizedType) ? normalizedType : (normalizedType || 'Other'),
-    brand: item.brand ? String(item.brand) : '',
-    name: item.name ? String(item.name) : '',
-    proof: item.proof === 0 || item.proof ? String(item.proof) : '',
-    bottleSizeMl: item.bottleSizeMl === 0 || item.bottleSizeMl ? String(item.bottleSizeMl) : '',
-    amountRemaining: hasExplicitAmount ? String(item.amountRemaining) : amountFromLegacy,
-    flavorNotes: item.flavorNotes
-      ? String(item.flavorNotes)
-      : (amountFromLegacy && item.unit ? `Legacy amount tracked as ${amountFromLegacy} ${item.unit}` : '')
-  }
-}
-
-const ensureInventoryShape = (items = []) => items.map(normalizeInventoryItem)
-
-const shouldSkipFlavorNotes = (item = {}) => {
-  const skippedTypes = ['tool', 'other']
-  const type = (item.type || '').toLowerCase()
-  return skippedTypes.includes(type)
-}
-
-const countItemsMissingFlavorNotes = (items = []) =>
-  items.filter(item => {
-    if (shouldSkipFlavorNotes(item)) return false
-    const hasName = item.name && item.name.trim().length > 0
-    const hasNotes = item.flavorNotes && item.flavorNotes.trim().length > 0
-    return hasName && !hasNotes
-  }).length
-
 const PurpleMoonIcon = ({ size = 24, style = {} }) => (
   <img
     src="/purple-moon-logo.png"
@@ -190,7 +130,8 @@ const buildItemSearchText = (item) => {
     item.flavorNotes,
     item.proof,
     item.bottleSizeMl,
-    item.amountRemaining
+    item.amountRemaining,
+    item.barcode
   ]
   return normalizeSearchText(parts.filter(Boolean).join(' '))
 }
@@ -458,7 +399,7 @@ const RecipeBuilder = memo(function RecipeBuilder({ recipe, inventory, onSave, o
 });
 
 // Add Inventory Item Modal Component
-function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAnother, onSaveAndClose, bottleUnit, remainingUnit, onBottleUnitChange, onRemainingUnitChange, isMobile, isGenerating }) {
+function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAnother, onSaveAndClose, bottleUnit, remainingUnit, onBottleUnitChange, onRemainingUnitChange, isMobile, isGenerating, lookupStatus, lookupSource }) {
   if (!isOpen) return null
 
   const fieldInputStyle = {
@@ -530,7 +471,22 @@ function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAn
         >
           ✕
         </button>
-        <h2 style={{ margin: '0 0 20px 0', fontSize: isMobile ? '20px' : '18px', paddingRight: '40px' }}>Add Inventory Item</h2>
+        <h2 style={{ margin: '0 0 20px 0', fontSize: isMobile ? '20px' : '18px', paddingRight: '40px' }}>
+          {item.barcode ? 'Confirm bottle' : 'Add Inventory Item'}
+        </h2>
+
+        {(lookupStatus || lookupSource) && (
+          <div style={{
+            marginBottom: '16px',
+            padding: '10px 12px',
+            borderRadius: '8px',
+            background: lookupStatus ? '#eef2ff' : '#ecfdf5',
+            color: lookupStatus ? '#3730a3' : '#065f46',
+            fontSize: '14px'
+          }}>
+            {lookupStatus || `Prefill from ${lookupSource}. Edit anything that looks off, then save.`}
+          </div>
+        )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {/* Type */}
@@ -638,6 +594,32 @@ function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAn
                 <option value="L">L</option>
               </select>
             </div>
+          </div>
+
+          {/* Barcode */}
+          <div>
+            <label style={{ display: 'block', marginBottom: '6px', fontSize: '14px', fontWeight: '600' }}>Barcode</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              value={item.barcode || ''}
+              onChange={(e) => onUpdateItem('barcode', e.target.value.replace(/\D/g, ''))}
+              placeholder="UPC or EAN"
+              style={fieldInputStyle}
+            />
+          </div>
+
+          {/* Quantity */}
+          <div>
+            <label style={{ display: 'block', marginBottom: '6px', fontSize: '14px', fontWeight: '600' }}>Quantity (bottles)</label>
+            <input
+              type="number"
+              min="1"
+              value={item.bottleCount || '1'}
+              onChange={(e) => onUpdateItem('bottleCount', e.target.value)}
+              style={fieldInputStyle}
+            />
           </div>
 
           {/* Flavor Notes */}
@@ -1377,6 +1359,13 @@ function App() {
   // Maintenance menu state for inventory utilities
   const [maintenanceMenuOpen, setMaintenanceMenuOpen] = useState(false)
 
+  const [scanOpen, setScanOpen] = useState(false)
+  const [scanMatch, setScanMatch] = useState(null)
+  const [lookupStatus, setLookupStatus] = useState('')
+  const [lookupSource, setLookupSource] = useState('')
+  const [persistModalOnSave, setPersistModalOnSave] = useState(false)
+  const lookupRequestId = useRef(0)
+
   const messagesEndRef = useRef(null)
   const chatContainerRef = useRef(null) // For pull-to-refresh
 
@@ -1641,9 +1630,10 @@ function App() {
     }
   }
 
-  const saveInventory = async (newInventory) => {
+  const saveInventory = async (newInventory, options = {}) => {
     if (savingInventory) return
 
+    const { keepEditing = false } = options
     setSavingInventory(true)
     setNoteStatus('')
 
@@ -1696,7 +1686,9 @@ function App() {
       }
 
       setInventory(enrichedInventory)
-      setEditingInventory(false)
+      if (!keepEditing) {
+        setEditingInventory(false)
+      }
       if (!finalStatusMessage) {
         finalStatusMessage = 'Inventory saved.'
         setNoteStatus(finalStatusMessage)
@@ -1775,27 +1767,111 @@ function App() {
   }
 
   // Modal functions
-  const openAddItemModal = () => {
-    setModalItem(createEmptyInventoryItem())
+  const lookupSourceLabel = (source) => {
+    if (source === 'catalog') return 'a previous scan'
+    if (source === 'openfoodfacts') return 'Open Food Facts'
+    if (source === 'upcitemdb') return 'UPCitemdb'
+    return source
+  }
+
+  const openScanner = () => {
+    hapticFeedback('light')
+    setFabMenuOpen(false)
+    setMaintenanceMenuOpen(false)
+    setScanMatch(null)
+    setScanOpen(true)
+  }
+
+  const openAddItemModal = (preset = null, options = {}) => {
+    setModalItem(preset ? { ...createEmptyInventoryItem(), ...preset } : createEmptyInventoryItem())
     setModalBottleUnit('ml')
     setModalRemainingUnit('ml')
+    setPersistModalOnSave(Boolean(options.persist))
+    setLookupStatus(options.lookupStatus || '')
+    setLookupSource(options.lookupSource || '')
     setAddItemModalOpen(true)
   }
 
   const closeAddItemModal = () => {
+    lookupRequestId.current += 1
     setAddItemModalOpen(false)
     setModalItem(createEmptyInventoryItem())
     setModalBottleUnit('ml')
     setModalRemainingUnit('ml')
+    setPersistModalOnSave(false)
+    setLookupStatus('')
+    setLookupSource('')
+  }
+
+  const handleScannedBarcode = async (rawCode) => {
+    const code = normalizeBarcode(rawCode)
+    setScanOpen(false)
+    if (!code) return
+
+    const match = findInventoryByBarcode(inventory, code)
+    if (match) {
+      hapticFeedback('success')
+      setScanMatch(match.item)
+      return
+    }
+
+    const requestId = ++lookupRequestId.current
+    openAddItemModal({ barcode: code }, {
+      persist: true,
+      lookupStatus: 'Looking up this barcode…'
+    })
+
+    try {
+      const response = await fetch(`${WORKER_URL}/barcode-lookup?code=${encodeURIComponent(code)}`)
+      if (requestId !== lookupRequestId.current) return
+      if (!response.ok) {
+        setLookupStatus('No product match. Fill in the bottle details.')
+        return
+      }
+      const data = await response.json()
+      if (requestId !== lookupRequestId.current) return
+      if (data.found && data.product) {
+        setModalItem(productToInventoryItem(data.product, code))
+        setLookupStatus('')
+        setLookupSource(lookupSourceLabel(data.source))
+        hapticFeedback('success')
+      } else {
+        setLookupStatus('No product match. Fill in the bottle details.')
+      }
+    } catch (error) {
+      console.error('Barcode lookup failed:', error)
+      if (requestId !== lookupRequestId.current) return
+      setLookupStatus('Lookup failed. Fill in the bottle details.')
+    }
+  }
+
+  const bumpMatchedBottle = async () => {
+    if (!scanMatch) return
+    const match = findInventoryByBarcode(inventory, scanMatch.barcode)
+    if (!match) {
+      setScanMatch(null)
+      return
+    }
+    const nextInventory = [...inventory]
+    nextInventory[match.index] = bumpBottleCount(nextInventory[match.index])
+    setInventory(nextInventory)
+    setScanMatch(null)
+    hapticFeedback('success')
+    await saveInventory(nextInventory, { keepEditing: editingInventory })
   }
 
   const saveModalItem = async () => {
+    const incoming = {
+      ...modalItem,
+      barcode: normalizeBarcode(modalItem.barcode),
+      bottleCount: String(parseBottleCount(modalItem.bottleCount))
+    }
     // Add the item at the beginning so it appears at the top
-    const newInventory = [modalItem, ...inventory]
+    const newInventory = [incoming, ...inventory]
 
     // Auto-generate flavor notes for the new item if it has a name but no notes
-    if (modalItem.name && modalItem.name.trim().length > 0 &&
-        (!modalItem.flavorNotes || modalItem.flavorNotes.trim().length === 0)) {
+    if (incoming.name && incoming.name.trim().length > 0 &&
+        (!incoming.flavorNotes || incoming.flavorNotes.trim().length === 0)) {
       try {
         setGeneratingNotes(true)
         const enrichResponse = await fetch(`${WORKER_URL}/enrich-inventory`, {
@@ -1809,7 +1885,7 @@ function App() {
           const enrichedInventory = ensureInventoryShape(enrichData.inventory || newInventory)
           setInventory(enrichedInventory)
           setGeneratingNotes(false)
-          return true
+          return enrichedInventory
         }
       } catch (error) {
         console.error('Failed to enrich new item:', error)
@@ -1818,20 +1894,33 @@ function App() {
     }
 
     setInventory(newInventory)
-    return true
+    return newInventory
   }
 
   const saveAndAddAnother = async () => {
-    await saveModalItem()
+    const shouldPersist = persistModalOnSave
+    const newInventory = await saveModalItem()
+    if (shouldPersist && newInventory) {
+      await saveInventory(newInventory, { keepEditing: true })
+      closeAddItemModal()
+      setScanOpen(true)
+      return
+    }
     // Clear form for next item
     setModalItem(createEmptyInventoryItem())
     setModalBottleUnit('ml')
     setModalRemainingUnit('ml')
+    setLookupStatus('')
+    setLookupSource('')
   }
 
   const saveAndClose = async () => {
-    await saveModalItem()
+    const shouldPersist = persistModalOnSave
+    const newInventory = await saveModalItem()
     closeAddItemModal()
+    if (shouldPersist && newInventory) {
+      await saveInventory(newInventory, { keepEditing: editingInventory })
+    }
   }
 
   const updateModalItem = (field, value) => {
@@ -1858,10 +1947,11 @@ function App() {
 
   // Export/Import Functions
   const exportToCSV = () => {
-    const headers = ['Type', 'Brand', 'Name', 'Proof', 'Bottle Size (ml)', 'Amount Remaining (ml)', 'Flavor Notes']
+    const headers = ['Type', 'Brand', 'Name', 'Proof', 'Bottle Size (ml)', 'Amount Remaining (ml)', 'Quantity', 'Barcode', 'Flavor Notes']
     const rows = inventory.map(item => [
       item.type || '', item.brand || '', item.name || '', item.proof || '',
-      item.bottleSizeMl || '', item.amountRemaining || '', item.flavorNotes || ''
+      item.bottleSizeMl || '', item.amountRemaining || '', item.bottleCount || '1',
+      item.barcode || '', item.flavorNotes || ''
     ])
     const csvContent = [
       headers.join(','),
@@ -2596,6 +2686,22 @@ function App() {
               {!editingInventory ? (
                 <div style={{ display: 'flex', gap: '8px', position: 'relative', alignItems: 'center' }}>
                   <button
+                    onClick={openScanner}
+                    style={{
+                      background: '#10b981',
+                      color: 'white',
+                      border: 'none',
+                      padding: '8px 16px',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                      minHeight: '40px',
+                      fontWeight: '600'
+                    }}
+                  >
+                    Scan
+                  </button>
+                  <button
                     onClick={() => {
                       hapticFeedback('light')
                       setMaintenanceMenuOpen(!maintenanceMenuOpen)
@@ -2860,7 +2966,22 @@ function App() {
                 <div>
                   <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
                     <button
-                      onClick={openAddItemModal}
+                      onClick={openScanner}
+                      style={{
+                        background: '#0ea5e9',
+                        color: 'white',
+                        border: 'none',
+                        padding: '8px 16px',
+                        borderRadius: '8px',
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        fontWeight: '600'
+                      }}
+                    >
+                      Scan
+                    </button>
+                    <button
+                      onClick={() => openAddItemModal()}
                       style={{
                         background: '#10b981',
                         color: 'white',
@@ -3266,6 +3387,30 @@ function App() {
                             </div>
                           </div>
 
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                            <div style={{ flex: '1 1 120px', minWidth: '120px' }}>
+                              <label style={fieldLabelStyle}>Quantity (bottles)</label>
+                              <input
+                                type="number"
+                                min="1"
+                                value={item.bottleCount || '1'}
+                                onChange={(e) => updateInventoryItem(idx, 'bottleCount', e.target.value)}
+                                style={fieldInputStyle}
+                              />
+                            </div>
+                            <div style={{ flex: '1 1 180px', minWidth: '160px' }}>
+                              <label style={fieldLabelStyle}>Barcode</label>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={item.barcode || ''}
+                                onChange={(e) => updateInventoryItem(idx, 'barcode', e.target.value.replace(/\D/g, ''))}
+                                placeholder="UPC or EAN"
+                                style={fieldInputStyle}
+                              />
+                            </div>
+                          </div>
+
                           <div>
                             <label style={fieldLabelStyle}>Flavor Notes</label>
                             <textarea
@@ -3308,7 +3453,7 @@ function App() {
                             {shouldShowProgress(item.type) && (() => {
                               const stockStatus = getStockLevel(
                                 parseFloat(item.amountRemaining) || 0,
-                                parseFloat(item.bottleSizeMl) || 0
+                                (parseFloat(item.bottleSizeMl) || 0) * parseBottleCount(item.bottleCount)
                               )
                               return (stockStatus.level === 'critical' || stockStatus.level === 'low') ? (
                                 <span style={{
@@ -3338,10 +3483,20 @@ function App() {
                               ? `Remaining: ${item.amountRemaining} ml`
                               : 'Amount remaining not set'}
                           </div>
+                          {parseBottleCount(item.bottleCount) > 1 && (
+                            <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                              Qty: {parseBottleCount(item.bottleCount)} bottles
+                            </div>
+                          )}
+                          {item.barcode && (
+                            <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                              Barcode: {item.barcode}
+                            </div>
+                          )}
                           {shouldShowProgress(item.type) && item.bottleSizeMl && item.amountRemaining && (
                             <ProgressBar
                               current={parseFloat(item.amountRemaining) || 0}
-                              total={parseFloat(item.bottleSizeMl) || 0}
+                              total={(parseFloat(item.bottleSizeMl) || 0) * parseBottleCount(item.bottleCount)}
                             />
                           )}
                           {item.flavorNotes && (
@@ -3419,7 +3574,7 @@ function App() {
                               {shouldShowProgress(item.type) && (() => {
                                 const stockStatus = getStockLevel(
                                   parseFloat(item.amountRemaining) || 0,
-                                  parseFloat(item.bottleSizeMl) || 0
+                                  (parseFloat(item.bottleSizeMl) || 0) * parseBottleCount(item.bottleCount)
                                 )
                                 return (stockStatus.level === 'critical' || stockStatus.level === 'low') && (
                                   <button
@@ -3641,6 +3796,30 @@ function App() {
                                   </div>
                                 </div>
 
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                                  <div style={{ flex: '1 1 120px', minWidth: '120px' }}>
+                                    <label style={fieldLabelStyle}>Quantity (bottles)</label>
+                                    <input
+                                      type="number"
+                                      min="1"
+                                      value={item.bottleCount || '1'}
+                                      onChange={(e) => updateInventoryItem(idx, 'bottleCount', e.target.value)}
+                                      style={fieldInputStyle}
+                                    />
+                                  </div>
+                                  <div style={{ flex: '1 1 180px', minWidth: '160px' }}>
+                                    <label style={fieldLabelStyle}>Barcode</label>
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      value={item.barcode || ''}
+                                      onChange={(e) => updateInventoryItem(idx, 'barcode', e.target.value.replace(/\D/g, ''))}
+                                      placeholder="UPC or EAN"
+                                      style={fieldInputStyle}
+                                    />
+                                  </div>
+                                </div>
+
                                 <div>
                                   <label style={fieldLabelStyle}>Flavor Notes</label>
                                   <textarea
@@ -3683,7 +3862,7 @@ function App() {
                                   {shouldShowProgress(item.type) && (() => {
                                     const stockStatus = getStockLevel(
                                       parseFloat(item.amountRemaining) || 0,
-                                      parseFloat(item.bottleSizeMl) || 0
+                                      (parseFloat(item.bottleSizeMl) || 0) * parseBottleCount(item.bottleCount)
                                     )
                                     return (stockStatus.level === 'critical' || stockStatus.level === 'low') ? (
                                       <span style={{
@@ -3713,10 +3892,20 @@ function App() {
                                     ? `Remaining: ${item.amountRemaining} ml`
                                     : 'Amount remaining not set'}
                                 </div>
+                                {parseBottleCount(item.bottleCount) > 1 && (
+                                  <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                                    Qty: {parseBottleCount(item.bottleCount)} bottles
+                                  </div>
+                                )}
+                                {item.barcode && (
+                                  <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                                    Barcode: {item.barcode}
+                                  </div>
+                                )}
                                 {shouldShowProgress(item.type) && item.bottleSizeMl && item.amountRemaining && (
                                   <ProgressBar
                                     current={parseFloat(item.amountRemaining) || 0}
-                                    total={parseFloat(item.bottleSizeMl) || 0}
+                                    total={(parseFloat(item.bottleSizeMl) || 0) * parseBottleCount(item.bottleCount)}
                                   />
                                 )}
                                 {item.flavorNotes && (
@@ -3794,7 +3983,7 @@ function App() {
                                     {shouldShowProgress(item.type) && (() => {
                                       const stockStatus = getStockLevel(
                                         parseFloat(item.amountRemaining) || 0,
-                                        parseFloat(item.bottleSizeMl) || 0
+                                        (parseFloat(item.bottleSizeMl) || 0) * parseBottleCount(item.bottleCount)
                                       )
                                       return (stockStatus.level === 'critical' || stockStatus.level === 'low') && (
                                         <button
@@ -3832,7 +4021,7 @@ function App() {
 
                 {editingInventory && (
                   <button
-                    onClick={openAddItemModal}
+                    onClick={() => openAddItemModal()}
                     style={{
                       width: '100%',
                       background: '#f3f4f6',
@@ -4000,6 +4189,30 @@ function App() {
               onClick={() => {
                 hapticFeedback('light')
                 setFabMenuOpen(false)
+                setCurrentView('inventory')
+                openScanner()
+              }}
+              style={{
+                padding: '12px 20px',
+                background: '#0ea5e9',
+                color: 'white',
+                border: 'none',
+                borderRadius: '24px',
+                fontSize: '14px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px rgba(14, 165, 233, 0.3)',
+                minHeight: '44px',
+                whiteSpace: 'nowrap',
+                animation: 'slideUp 0.15s ease'
+              }}
+            >
+              Scan bottle
+            </button>
+            <button
+              onClick={() => {
+                hapticFeedback('light')
+                setFabMenuOpen(false)
                 openAddItemModal()
               }}
               style={{
@@ -4094,6 +4307,22 @@ function App() {
         onRemainingUnitChange={setModalRemainingUnit}
         isMobile={isMobile}
         isGenerating={generatingNotes}
+        lookupStatus={lookupStatus}
+        lookupSource={lookupSource}
+      />
+
+      <BarcodeScanner
+        isOpen={scanOpen}
+        onDetected={handleScannedBarcode}
+        onClose={() => setScanOpen(false)}
+        isMobile={isMobile}
+      />
+
+      <ExistingBottleSheet
+        item={scanMatch}
+        onBump={bumpMatchedBottle}
+        onClose={() => setScanMatch(null)}
+        isMobile={isMobile}
       />
 
       {/* Bottom Tab Bar - Mobile Only */}
