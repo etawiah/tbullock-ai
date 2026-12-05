@@ -149,42 +149,33 @@ npm install
    wrangler deploy
    ```
 
-   Note the worker URL (e.g., `https://bartender-api.YOUR_SUBDOMAIN.workers.dev`)
+   Production traffic does **not** use `*.workers.dev` (that hostname is disabled on this account, error 1042). The Pages app calls the relative path `/api`, and `bartender.tawiah.net/api` is routed to the worker.
 
 ### Step 4: Configure Frontend
 
-Edit `src/App.jsx` and update the `WORKER_URL`:
+Keep `WORKER_URL` as a same-origin path in `src/App.jsx` and `src/components/MenuEditor.jsx`:
 
 ```javascript
-const WORKER_URL = 'https://bartender-api.YOUR_SUBDOMAIN.workers.dev/api'
+const WORKER_URL = '/api'
 ```
+
+Do not hardcode a `workers.dev` URL. Route `/api` on the Pages project to the `bartender-api` worker.
 
 ### Step 5: Deploy Frontend
 
-**Option A: GitHub + Cloudflare Pages (Recommended)**
-
-1. Push to GitHub:
-   ```bash
-   git add .
-   git commit -m "Initial deployment"
-   git push origin main
-   ```
-
-2. Create Cloudflare Pages project:
-   - Go to [Cloudflare Pages](https://dash.cloudflare.com/pages)
-   - Click "Create a project" → "Connect to Git"
-   - Select your repository
-   - Build settings:
-     - **Build command:** `npm run build`
-     - **Build output directory:** `dist`
-   - Deploy
-
-**Option B: Wrangler CLI**
+The production Pages project is **`ai-bartender`**. It is **not** Git-connected. Deploy it manually:
 
 ```bash
-npm run build
-wrangler pages deploy dist --project-name=ai-bartender
+npm run build && wrangler pages deploy dist --project-name=ai-bartender
 ```
+
+Guest menu (separate Pages project `barmenu`):
+
+```bash
+wrangler pages deploy barmenu-public --project-name=barmenu
+```
+
+That host also uses `/api`, so `/api` must be routed to the worker there as well.
 
 ### Step 6: Generate PWA Icons (Optional)
 
@@ -335,12 +326,9 @@ When Gemini reaches rate limits:
    npm run worker:dev
    ```
 
-3. **Update the worker URL in `src/App.jsx`:**
-   ```javascript
-   const WORKER_URL = 'http://localhost:8787/api'
-   ```
+3. **Open:** http://localhost:5173
 
-4. **Open:** http://localhost:5173
+   The app already uses `WORKER_URL = '/api'`. Vite proxies `/api` to the local worker on port 8787, so you do not need to change the frontend URL for local development.
 
 ### Development Scripts
 

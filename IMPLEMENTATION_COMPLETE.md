@@ -240,7 +240,7 @@ See: `OPTION_C_TESTING_GUIDE.md`
    - All new components included
    - Build: ~50KB gzipped
 
-✅ **Worker**: Deployed to bartender-api.eugene-tawiah.workers.dev
+✅ **Worker**: Reached at bartender.tawiah.net/api (not *.workers.dev)
    - Version: 797d2908-c932-443c-a9d0-08ec645c019b
    - All endpoints tested and functional
    - KV access confirmed

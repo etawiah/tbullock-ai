@@ -70,15 +70,15 @@ wrangler secret put GEMINI_API_KEY
 **Change to:** The ID you get from `wrangler kv:namespace create`
 
 ### 2. src/App.jsx
-**Line to change:** `const WORKER_URL = '/api'`
-**Change to:** `const WORKER_URL = 'https://YOUR-WORKER-URL/api'`
+**Keep:** `const WORKER_URL = '/api'`
+Do not point this at `*.workers.dev`. Route `/api` on Pages (`ai-bartender`, deployed with `npm run build && wrangler pages deploy dist --project-name=ai-bartender`) to the worker.
 
 ## 🔐 Security Checklist
 
 - [ ] API key set via `wrangler secret` (not in code)
 - [ ] `.gitignore` includes `.env` and `.dev.vars`
 - [ ] `robots.txt` is in the `public` folder
-- [ ] Worker URL updated in App.jsx
+- [ ] `WORKER_URL` is `'/api'` (not workers.dev)
 - [ ] KV namespace ID updated in wrangler.toml
 
 ## 📱 Mobile Setup
@@ -102,7 +102,7 @@ wrangler secret put GEMINI_API_KEY
 | Problem | Solution |
 |---------|----------|
 | "AI service unavailable" | Check API key: `wrangler secret put GEMINI_API_KEY` |
-| "Not Found" error | Verify WORKER_URL in App.jsx is correct |
+| "Not Found" error | Confirm WORKER_URL is `'/api'` and Pages routes `/api` to the worker |
 | Inventory not saving | Check KV namespace ID in wrangler.toml |
 | Build failed | Check build logs in Cloudflare Pages dashboard |
 | Worker not deploying | Run `wrangler login` and try again |

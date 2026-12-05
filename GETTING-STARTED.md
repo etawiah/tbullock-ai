@@ -56,28 +56,15 @@ When prompted, paste your Gemini API key and press Enter.
 wrangler deploy
 ```
 
-This will deploy your worker and give you a URL like:
-```
-https://bartender-api.YOUR_SUBDOMAIN.workers.dev
-```
+Do **not** call the worker on `*.workers.dev` (disabled on this account, error 1042). The frontend uses the relative path `/api`; production routes `bartender.tawiah.net/api` to the worker.
 
-**IMPORTANT:** Copy this URL!
+### Step 5: Frontend Configuration
 
-### Step 5: Update Frontend Configuration (1 min)
+Keep this in `src/App.jsx` and `src/components/MenuEditor.jsx`:
 
-Edit `src/App.jsx` line 12:
-
-Change:
 ```javascript
 const WORKER_URL = '/api'
 ```
-
-To:
-```javascript
-const WORKER_URL = 'https://bartender-api.YOUR_SUBDOMAIN.workers.dev/api'
-```
-
-Replace `YOUR_SUBDOMAIN` with your actual worker URL from Step 4.
 
 ### Step 6: Push to GitHub (5 min)
 
@@ -100,16 +87,11 @@ git push -u origin main
 
 ### Step 7: Deploy to Cloudflare Pages (5 min)
 
-1. Go to https://dash.cloudflare.com/pages
-2. Click "Create a project"
-3. Click "Connect to Git"
-4. Select your `tbullock-ai` repository
-5. Build settings:
-   - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-   - **Framework preset:** Vite
-6. Click "Save and Deploy"
-7. Wait ~2 minutes for build to complete
+The production Pages project is **`ai-bartender`**. It is **not** Git-connected. Deploy it manually:
+
+```bash
+npm run build && wrangler pages deploy dist --project-name=ai-bartender
+```
 
 ### Step 8: Set Up Custom Domain (Optional - 3 min)
 
@@ -135,12 +117,7 @@ npm run dev
 
 Then open http://localhost:5173 in your browser.
 
-**Note:** For local testing, the `WORKER_URL` in `src/App.jsx` should be:
-```javascript
-const WORKER_URL = 'http://localhost:8787/api'
-```
-
-Remember to change it back to your production worker URL before deploying!
+`WORKER_URL` stays `'/api'`. Vite proxies `/api` to the local worker on port 8787.
 
 ## 🎉 That's It!
 
@@ -182,7 +159,7 @@ All free! Perfect for home use.
 - Verify your API key at https://ai.google.dev/
 
 ### "Not Found" error
-- Verify `WORKER_URL` in `src/App.jsx` is correct
+- Verify `WORKER_URL` in `src/App.jsx` is `'/api'` and `/api` is routed to the worker
 - Make sure it ends with `/api`
 
 ### Worker not deploying
