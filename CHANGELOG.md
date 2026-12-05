@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - Hide Enable camera while the preview is live
+- Track `cameraLive` and hide the **Enable camera** button once the decoder has started (status is "Point the camera at the barcode"). Show it only after a fail/timeout, or when the camera is not running — not during the initial auto-start.
+
 ### Fixed - Scan hangs on Firefox Android after Allow
 - Live camera now uses **one** `getUserMedia` stream from the Scan tap; decode frames from that `<video>` (BarcodeDetector or ZXing). Do not call `Html5Qrcode.start()` / `getCameras()` (those open a second stream that hangs on some Firefox Android devices after permission is granted)
 - Each start step has an ~8s timeout and an on-screen stage name (`permission/getUserMedia`, `video.play`, `barcode decoder`)
