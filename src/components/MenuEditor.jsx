@@ -322,7 +322,7 @@ const MenuEditor = memo(function MenuEditor({ inventory, customRecipes, onClose 
         <div>
           <h2>📋 Menu Editor</h2>
           {hasDraft && (
-            <div style={{ fontSize: '12px', color: '#FF9800', marginTop: '4px' }}>
+            <div style={{ fontSize: '12px', color: '#f59e0b', marginTop: '4px' }}>
               ✏️ DRAFT MODE - Changes not published yet
             </div>
           )}
@@ -348,28 +348,28 @@ const MenuEditor = memo(function MenuEditor({ inventory, customRecipes, onClose 
           <div style={styles.modalContent}>
             <h3>Edit Menu Item</h3>
             <div style={{ marginBottom: '12px' }}>
-              <label style={{ display: 'block', fontSize: '12px', color: '#888', marginBottom: '4px' }}>Name</label>
+              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-faint)', marginBottom: '4px' }}>Name</label>
               <input
                 type="text"
                 value={editingItem.name}
                 onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })}
-                style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid #666', backgroundColor: '#333', color: '#e0e0e0' }}
+                style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid var(--border-strong)', backgroundColor: 'var(--input-bg)', color: 'var(--text)' }}
               />
             </div>
             <div style={{ marginBottom: '12px' }}>
-              <label style={{ display: 'block', fontSize: '12px', color: '#888', marginBottom: '4px' }}>Description</label>
+              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-faint)', marginBottom: '4px' }}>Description</label>
               <textarea
                 value={editingItem.description}
                 onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })}
-                style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid #666', backgroundColor: '#333', color: '#e0e0e0', minHeight: '60px' }}
+                style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid var(--border-strong)', backgroundColor: 'var(--input-bg)', color: 'var(--text)', minHeight: '60px' }}
               />
             </div>
             <div style={{ marginBottom: '12px' }}>
-              <label style={{ display: 'block', fontSize: '12px', color: '#888', marginBottom: '4px' }}>Spirit</label>
+              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-faint)', marginBottom: '4px' }}>Spirit</label>
               <select
                 value={editingItem.primarySpirit}
                 onChange={(e) => setEditingItem({ ...editingItem, primarySpirit: e.target.value })}
-                style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid #666', backgroundColor: '#333', color: '#e0e0e0' }}
+                style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid var(--border-strong)', backgroundColor: 'var(--input-bg)', color: 'var(--text)' }}
               >
                 {SPIRIT_TYPES.map(spirit => (
                   <option key={spirit} value={spirit}>{spirit.charAt(0).toUpperCase() + spirit.slice(1)}</option>
@@ -377,11 +377,11 @@ const MenuEditor = memo(function MenuEditor({ inventory, customRecipes, onClose 
               </select>
             </div>
             <div style={{ marginBottom: '12px' }}>
-              <label style={{ display: 'block', fontSize: '12px', color: '#888', marginBottom: '4px' }}>Status</label>
+              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-faint)', marginBottom: '4px' }}>Status</label>
               <select
                 value={editingItem.status}
                 onChange={(e) => setEditingItem({ ...editingItem, status: e.target.value })}
-                style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid #666', backgroundColor: '#333', color: '#e0e0e0' }}
+                style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid var(--border-strong)', backgroundColor: 'var(--input-bg)', color: 'var(--text)' }}
               >
                 <option value="active">Active</option>
                 <option value="temporarily_unavailable">Unavailable</option>
@@ -412,9 +412,9 @@ const MenuEditor = memo(function MenuEditor({ inventory, customRecipes, onClose 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginTop: '10px' }}>
             <div>
               <h4 style={{ color: '#FF9800' }}>Draft ({draftMenu.length} items)</h4>
-              <div style={{ fontSize: '0.9em', maxHeight: '200px', overflow: 'auto', color: '#aaa' }}>
+              <div style={{ fontSize: '0.9em', maxHeight: '200px', overflow: 'auto', color: 'var(--text-muted)' }}>
                 {draftMenu.map(item => (
-                  <div key={item.id} style={{ padding: '4px 0', borderBottom: '1px solid #333' }}>
+                  <div key={item.id} style={{ padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
                     <strong>{item.name}</strong> ({item.primarySpirit})
                     <div style={{ fontSize: '0.8em' }}>{item.description}</div>
                   </div>
@@ -423,9 +423,9 @@ const MenuEditor = memo(function MenuEditor({ inventory, customRecipes, onClose 
             </div>
             <div>
               <h4 style={{ color: '#4CAF50' }}>Live ({liveMenu.length} items)</h4>
-              <div style={{ fontSize: '0.9em', maxHeight: '200px', overflow: 'auto', color: '#aaa' }}>
+              <div style={{ fontSize: '0.9em', maxHeight: '200px', overflow: 'auto', color: 'var(--text-muted)' }}>
                 {liveMenu.map(item => (
-                  <div key={item.id} style={{ padding: '4px 0', borderBottom: '1px solid #333' }}>
+                  <div key={item.id} style={{ padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
                     <strong>{item.name}</strong> ({item.primarySpirit})
                     <div style={{ fontSize: '0.8em' }}>{item.description}</div>
                   </div>
@@ -447,7 +447,7 @@ const MenuEditor = memo(function MenuEditor({ inventory, customRecipes, onClose 
           <h3>Available Recipes ({recipesNotOnMenu.length})</h3>
           <div style={styles.recipeList}>
             {recipesNotOnMenu.length === 0 ? (
-              <p style={{ color: '#888' }}>All recipes are on the menu!</p>
+              <p style={{ color: 'var(--text-faint)' }}>All recipes are on the menu!</p>
             ) : (
               recipesNotOnMenu.map(recipe => {
                 const isAvailable = checkIngredientAvailability(recipe.id);
@@ -476,7 +476,7 @@ const MenuEditor = memo(function MenuEditor({ inventory, customRecipes, onClose 
           <h3>Current Menu ({menuToDisplay.length})</h3>
           <div style={styles.menuList}>
             {menuToDisplay.length === 0 ? (
-              <p style={{ color: '#888' }}>Menu is empty. Add recipes above.</p>
+              <p style={{ color: 'var(--text-faint)' }}>Menu is empty. Add recipes above.</p>
             ) : (
               menuToDisplay.map(item => (
                 <div key={item.id} style={styles.menuCard}>
@@ -486,7 +486,7 @@ const MenuEditor = memo(function MenuEditor({ inventory, customRecipes, onClose 
                       {item.primarySpirit.charAt(0).toUpperCase() + item.primarySpirit.slice(1)}
                     </div>
                     {item.description && (
-                      <div style={{ fontSize: '0.8em', color: '#aaa', marginTop: '4px', fontStyle: 'italic' }}>
+                      <div style={{ fontSize: '0.8em', color: 'var(--text-muted)', marginTop: '4px', fontStyle: 'italic' }}>
                         "{item.description}"
                       </div>
                     )}
@@ -580,7 +580,7 @@ const MenuEditor = memo(function MenuEditor({ inventory, customRecipes, onClose 
                 <div key={snap.version} style={styles.snapshotCard}>
                   <div>
                     <div style={{ fontWeight: 'bold' }}>v{snap.version}</div>
-                    <div style={{ fontSize: '0.9em', color: '#888' }}>
+                    <div style={{ fontSize: '0.9em', color: 'var(--text-faint)' }}>
                       {new Date(snap.updatedAt).toLocaleDateString()}
                     </div>
                   </div>
@@ -604,23 +604,23 @@ const MenuEditor = memo(function MenuEditor({ inventory, customRecipes, onClose 
 const styles = {
   container: {
     padding: '20px',
-    backgroundColor: '#1e1e2e',
-    color: '#e0e0e0',
-    borderRadius: '8px',
-    maxHeight: '90vh',
-    overflow: 'auto'
+    backgroundColor: 'var(--bg)',
+    color: 'var(--text)',
+    flex: 1,
+    overflow: 'auto',
+    minHeight: 0
   },
   header: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: '20px',
-    borderBottom: '2px solid #444'
+    borderBottom: '2px solid var(--border)'
   },
   closeButton: {
     background: 'none',
     border: 'none',
-    color: '#e0e0e0',
+    color: 'var(--text)',
     fontSize: '24px',
     cursor: 'pointer',
     padding: '0'
@@ -647,9 +647,9 @@ const styles = {
     alignItems: 'center',
     gap: '10px',
     padding: '10px',
-    backgroundColor: '#2a2a3e',
+    backgroundColor: 'var(--surface)',
     borderRadius: '6px',
-    border: '1px solid #444'
+    border: '1px solid var(--border)'
   },
   recipeName: {
     fontWeight: '600',
@@ -657,7 +657,7 @@ const styles = {
   },
   recipeDetails: {
     fontSize: '0.85em',
-    color: '#aaa'
+    color: 'var(--text-muted)'
   },
   addButton: {
     padding: '6px 12px',
@@ -680,9 +680,9 @@ const styles = {
     alignItems: 'center',
     gap: '10px',
     padding: '10px',
-    backgroundColor: '#2a2a3e',
+    backgroundColor: 'var(--surface)',
     borderRadius: '6px',
-    border: '1px solid #666'
+    border: '1px solid var(--border)'
   },
   menuItemName: {
     fontWeight: '600',
@@ -690,13 +690,13 @@ const styles = {
   },
   menuItemMeta: {
     fontSize: '0.85em',
-    color: '#aaa'
+    color: 'var(--text-muted)'
   },
   statusSelect: {
     padding: '4px 8px',
-    backgroundColor: '#333',
-    color: '#e0e0e0',
-    border: '1px solid #666',
+    backgroundColor: 'var(--input-bg)',
+    color: 'var(--text)',
+    border: '1px solid var(--border-strong)',
     borderRadius: '4px',
     fontSize: '0.85em'
   },
@@ -742,9 +742,9 @@ const styles = {
   snapshotsPanel: {
     marginTop: '20px',
     padding: '15px',
-    backgroundColor: '#2a2a3e',
+    backgroundColor: 'var(--surface)',
     borderRadius: '6px',
-    border: '1px solid #444'
+    border: '1px solid var(--border)'
   },
   snapshotsList: {
     display: 'flex',
@@ -758,9 +758,9 @@ const styles = {
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: '10px',
-    backgroundColor: '#1e1e2e',
+    backgroundColor: 'var(--surface-muted)',
     borderRadius: '4px',
-    border: '1px solid #555'
+    border: '1px solid var(--border)'
   },
   rollbackButton: {
     padding: '6px 12px',
@@ -784,17 +784,17 @@ const styles = {
     zIndex: 1000
   },
   modalContent: {
-    backgroundColor: '#2a2a3e',
+    backgroundColor: 'var(--surface)',
     padding: '20px',
     borderRadius: '8px',
     maxWidth: '500px',
     width: '90%',
-    color: '#e0e0e0'
+    color: 'var(--text)'
   },
   previewPanel: {
     marginBottom: '20px',
     padding: '15px',
-    backgroundColor: '#2a2a3e',
+    backgroundColor: 'var(--surface)',
     borderRadius: '6px',
     border: '2px solid #9C27B0'
   }

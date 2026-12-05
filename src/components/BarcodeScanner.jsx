@@ -14,19 +14,20 @@ const SCANNER_PREVIEW_HEIGHT = 240
 const fieldInputStyle = (isMobile) => ({
   padding: isMobile ? '12px 10px' : '10px 8px',
   minHeight: '48px',
-  border: '1px solid #d1d5db',
+  border: '1px solid var(--border-strong)',
   borderRadius: '6px',
   fontSize: isMobile ? '16px' : '14px',
   width: '100%',
   boxSizing: 'border-box',
-  background: 'white'
+  background: 'var(--input-bg)',
+  color: 'var(--text)'
 })
 
 const primaryButtonStyle = (enabled, isMobile, color = '#667eea') => ({
   flex: 1,
   minHeight: '44px',
   padding: isMobile ? '12px' : '10px',
-  background: enabled ? color : '#d1d5db',
+  background: enabled ? color : 'var(--disabled)',
   color: 'white',
   border: 'none',
   borderRadius: '8px',
@@ -259,8 +260,8 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
         onClick={(e) => e.stopPropagation()}
         data-testid="barcode-scanner"
         style={{
-          background: '#111827',
-          color: 'white',
+          background: 'var(--surface)',
+          color: 'var(--text)',
           borderRadius: isMobile ? '20px 20px 0 0' : '12px',
           padding: isMobile ? '20px' : '24px',
           paddingBottom: isMobile ? 'calc(20px + env(safe-area-inset-bottom))' : '24px',
@@ -269,7 +270,8 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
           maxHeight: '92dvh',
           overflowY: 'auto',
           margin: isMobile ? '0' : '16px auto',
-          boxShadow: '0 -10px 25px -5px rgba(0, 0, 0, 0.3)',
+          boxShadow: 'var(--shadow)',
+          animation: 'slideUp 0.3s ease',
           position: 'relative'
         }}
       >
@@ -285,12 +287,12 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: 'rgba(255,255,255,0.12)',
+            background: 'var(--overlay-btn-bg)',
             border: 'none',
             borderRadius: '50%',
             fontSize: '20px',
             cursor: 'pointer',
-            color: 'white'
+            color: 'var(--text)'
           }}
         >
           ✕
@@ -298,7 +300,7 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
         <h2 style={{ margin: '0 0 8px 0', fontSize: isMobile ? '20px' : '18px', paddingRight: '40px' }}>
           Scan bottle barcode
         </h2>
-        <p style={{ margin: '0 0 16px 0', fontSize: '14px', color: '#d1d5db' }}>
+        <p style={{ margin: '0 0 16px 0', fontSize: '14px', color: 'var(--text-muted)' }}>
           {status || 'Use the camera or type the numbers under the barcode.'}
         </p>
 
@@ -352,8 +354,9 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
             role="alert"
             data-testid="scanner-error"
             style={{
-              background: 'rgba(239, 68, 68, 0.18)',
-              color: '#fecaca',
+              background: 'var(--error-bg)',
+              color: 'var(--error-text)',
+              border: '1px solid var(--error-border)',
               padding: '10px 12px',
               borderRadius: '8px',
               fontSize: '14px',
@@ -442,28 +445,30 @@ export function ExistingBottleSheet({ item, onBump, onClose, isMobile }) {
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: 'white',
+          background: 'var(--surface)',
+          color: 'var(--text)',
           borderRadius: isMobile ? '20px 20px 0 0' : '12px',
           padding: isMobile ? '20px' : '24px',
           paddingBottom: isMobile ? 'calc(20px + env(safe-area-inset-bottom))' : '24px',
           maxWidth: isMobile ? '100%' : '500px',
           width: '100%',
           margin: isMobile ? '0' : '16px auto',
-          boxShadow: '0 -10px 25px -5px rgba(0, 0, 0, 0.1)',
+          boxShadow: 'var(--shadow)',
+          animation: 'slideUp 0.3s ease',
           position: 'relative'
         }}
       >
         <h2 style={{ margin: '0 0 8px 0', fontSize: isMobile ? '20px' : '18px' }}>Already in inventory</h2>
-        <p style={{ margin: '0 0 16px 0', color: '#4b5563', fontSize: '15px' }}>
+        <p style={{ margin: '0 0 16px 0', color: 'var(--text-secondary)', fontSize: '15px' }}>
           <strong>{label}</strong> is already on the shelf.
         </p>
         <div style={{
-          background: '#f9fafb',
+          background: 'var(--surface-muted)',
           borderRadius: '8px',
           padding: '12px',
           marginBottom: '20px',
           fontSize: '14px',
-          color: '#374151',
+          color: 'var(--text-secondary)',
           display: 'flex',
           flexDirection: 'column',
           gap: '4px'

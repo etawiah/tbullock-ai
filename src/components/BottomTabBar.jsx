@@ -39,12 +39,12 @@ const BottomTabBar = memo(function BottomTabBar({
       right: 0,
       height: '64px',
       paddingBottom: 'env(safe-area-inset-bottom)',
-      background: 'white',
-      borderTop: '1px solid #e5e7eb',
+      background: 'var(--surface)',
+      borderTop: '1px solid var(--border)',
       display: 'flex',
       justifyContent: 'space-around',
       zIndex: 999,
-      boxShadow: '0 -2px 10px rgba(0,0,0,0.05)'
+      boxShadow: 'var(--tab-shadow)'
     }}>
       {tabs.map(tab => {
         const isActive = currentView === tab.id;
@@ -59,13 +59,13 @@ const BottomTabBar = memo(function BottomTabBar({
               alignItems: 'center',
               justifyContent: 'center',
               gap: '4px',
-              background: isActive ? '#f3f4f6' : 'transparent',
+              background: isActive ? 'var(--surface-hover)' : 'transparent',
               border: 'none',
               cursor: 'pointer',
               fontSize: '11px',
               fontWeight: '500',
               minHeight: '48px',
-              color: isActive ? '#667eea' : '#6b7280',
+              color: isActive ? 'var(--accent)' : 'var(--text-muted)',
               transition: 'all 0.2s ease',
               padding: '0'
             }}

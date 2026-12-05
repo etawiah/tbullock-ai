@@ -17,6 +17,7 @@ import {
   parseBottleCount,
   productToInventoryItem
 } from '../shared/barcode.js'
+import { applyTheme, persistDarkMode, readStoredDarkMode, resolveDarkMode } from './theme'
 
 // Unit conversion utilities
 const ozToMl = (oz) => oz * 29.5735
@@ -54,7 +55,7 @@ const ProgressBar = memo(function ProgressBar({ current, total }) {
     <div style={{
       width: '100%',
       height: '8px',
-      background: '#e5e7eb',
+      background: 'var(--track)',
       borderRadius: '4px',
       overflow: 'hidden',
       marginTop: '4px'
@@ -217,7 +218,7 @@ const RecipeBuilder = memo(function RecipeBuilder({ recipe, inventory, onSave, o
   }
 
   return (
-    <div style={{ background: '#fff', borderRadius: '8px', padding: '20px', border: '1px solid #e5e7eb' }}>
+    <div style={{ background: 'var(--surface)', borderRadius: '8px', padding: '20px', border: '1px solid var(--border)' }}>
       <h3 style={{ marginTop: 0 }}>{recipe ? 'Edit Recipe' : 'Create New Recipe'}</h3>
 
       <div style={{ marginBottom: '16px' }}>
@@ -227,23 +228,23 @@ const RecipeBuilder = memo(function RecipeBuilder({ recipe, inventory, onSave, o
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g., Classic Margarita"
-          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px' }}
+          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '14px' }}
         />
       </div>
 
       <div style={{ marginBottom: '16px' }}>
         <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '4px' }}>Ingredients</label>
         {ingredients.map((ing, idx) => (
-          <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px', padding: '12px', background: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+          <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px', padding: '12px', background: 'var(--surface-muted)', borderRadius: '8px', border: '1px solid var(--border)' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '12px', color: '#6b7280', fontWeight: '600' }}>Ingredient</label>
+              <label style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600' }}>Ingredient</label>
               <input
                 type="text"
                 list={`ingredient-options-${idx}`}
                 value={ing.name}
                 onChange={(e) => updateIngredient(idx, 'name', e.target.value)}
                 placeholder="Start typing an ingredient..."
-                style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px' }}
+                style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '14px' }}
               />
               <datalist id={`ingredient-options-${idx}`}>
                 {inventoryOptions.map((option, optionIdx) => (
@@ -253,21 +254,21 @@ const RecipeBuilder = memo(function RecipeBuilder({ recipe, inventory, onSave, o
             </div>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end' }}>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <label style={{ fontSize: '12px', color: '#6b7280', fontWeight: '600' }}>Amount</label>
+                <label style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600' }}>Amount</label>
                 <input
                   type="number"
                   value={ing.amount}
                   onChange={(e) => updateIngredient(idx, 'amount', e.target.value)}
                   placeholder="2"
-                  style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px' }}
+                  style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '14px' }}
                 />
               </div>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <label style={{ fontSize: '12px', color: '#6b7280', fontWeight: '600' }}>Unit</label>
+                <label style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600' }}>Unit</label>
                 <select
                   value={ing.unit}
                   onChange={(e) => updateIngredient(idx, 'unit', e.target.value)}
-                  style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px' }}
+                  style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '14px' }}
                 >
                   <option value="ml">ml</option>
                   <option value="oz">oz</option>
@@ -312,7 +313,7 @@ const RecipeBuilder = memo(function RecipeBuilder({ recipe, inventory, onSave, o
           onChange={(e) => setInstructions(e.target.value)}
           placeholder="Step-by-step instructions..."
           rows={4}
-          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px' }}
+          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '14px' }}
         />
       </div>
 
@@ -323,7 +324,7 @@ const RecipeBuilder = memo(function RecipeBuilder({ recipe, inventory, onSave, o
           value={glass}
           onChange={(e) => setGlass(e.target.value)}
           placeholder="e.g., Martini"
-          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px' }}
+          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '14px' }}
         />
       </div>
 
@@ -334,7 +335,7 @@ const RecipeBuilder = memo(function RecipeBuilder({ recipe, inventory, onSave, o
           value={garnish}
           onChange={(e) => setGarnish(e.target.value)}
           placeholder="e.g., Lime wheel"
-          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px' }}
+          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '14px' }}
         />
       </div>
 
@@ -345,7 +346,7 @@ const RecipeBuilder = memo(function RecipeBuilder({ recipe, inventory, onSave, o
           value={tags}
           onChange={(e) => setTags(e.target.value)}
           placeholder="e.g., vodka, martini, craft"
-          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px' }}
+          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '14px' }}
         />
       </div>
 
@@ -354,7 +355,7 @@ const RecipeBuilder = memo(function RecipeBuilder({ recipe, inventory, onSave, o
         <select
           value={primarySpirit}
           onChange={(e) => setPrimarySpirit(e.target.value)}
-          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px' }}
+          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '14px' }}
         >
           <option value="vodka">Vodka</option>
           <option value="gin">Gin</option>
@@ -376,9 +377,9 @@ const RecipeBuilder = memo(function RecipeBuilder({ recipe, inventory, onSave, o
           value={menuDescription}
           onChange={(e) => setMenuDescription(e.target.value)}
           placeholder="e.g., A bright, refreshing Limoncello and tonic with a citrus twist"
-          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px', minHeight: '60px', fontFamily: 'inherit' }}
+          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '14px', minHeight: '60px', fontFamily: 'inherit' }}
         />
-        <div style={{ fontSize: '12px', color: '#666', marginTop: '4px' }}>Tip: Write a short, guest-friendly description (not the instructions)</div>
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>Tip: Write a short, guest-friendly description (not the instructions)</div>
       </div>
 
       <div style={{ display: 'flex', gap: '8px' }}>
@@ -406,11 +407,13 @@ function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAn
   const fieldInputStyle = {
     padding: isMobile ? '12px 10px' : '10px 8px',
     minHeight: '48px',
-    border: '1px solid #d1d5db',
+    border: '1px solid var(--border-strong)',
     borderRadius: '6px',
     fontSize: isMobile ? '16px' : '14px',
     width: '100%',
-    boxSizing: 'border-box'
+    boxSizing: 'border-box',
+    background: 'var(--input-bg)',
+    color: 'var(--text)'
   }
 
   return (
@@ -432,7 +435,7 @@ function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAn
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: 'white',
+          background: 'var(--surface)',
           borderRadius: isMobile ? '20px 20px 0 0' : '12px',
           padding: isMobile ? '20px' : '24px',
           paddingBottom: isMobile ? 'calc(20px + env(safe-area-inset-bottom))' : '24px',
@@ -457,17 +460,17 @@ function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAn
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: 'rgba(0,0,0,0.05)',
+            background: 'var(--overlay-btn-bg)',
             border: 'none',
             borderRadius: '50%',
             fontSize: '20px',
             cursor: 'pointer',
-            color: '#6b7280',
+            color: 'var(--text-muted)',
             transition: 'all 0.2s',
             zIndex: 1
           }}
-          onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(0,0,0,0.1)'}
-          onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(0,0,0,0.05)'}
+          onMouseEnter={(e) => e.currentTarget.style.background = 'var(--overlay-btn-bg-hover)'}
+          onMouseLeave={(e) => e.currentTarget.style.background = 'var(--overlay-btn-bg)'}
           aria-label="Close"
         >
           ✕
@@ -481,8 +484,8 @@ function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAn
             marginBottom: '16px',
             padding: '10px 12px',
             borderRadius: '8px',
-            background: lookupStatus ? '#eef2ff' : '#ecfdf5',
-            color: lookupStatus ? '#3730a3' : '#065f46',
+            background: lookupStatus ? 'var(--info-bg)' : 'var(--success-bg)',
+            color: lookupStatus ? 'var(--info-text)' : 'var(--success-text)',
             fontSize: '14px'
           }}>
             {lookupStatus || `Prefill from ${lookupSource}. Edit anything that looks off, then save.`}
@@ -627,7 +630,7 @@ function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAn
           <div>
             <label style={{ display: 'block', marginBottom: '6px', fontSize: '14px', fontWeight: '600' }}>
               Flavor Notes
-              {isGenerating && <span style={{ marginLeft: '8px', fontSize: '12px', color: '#667eea' }}>(AI generating...)</span>}
+              {isGenerating && <span style={{ marginLeft: '8px', fontSize: '12px', color: 'var(--accent)' }}>(AI generating...)</span>}
             </label>
             <textarea
               value={item.flavorNotes}
@@ -650,7 +653,7 @@ function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAn
               minWidth: '140px',
               minHeight: '44px',
               padding: isMobile ? '12px' : '10px',
-              background: item.name.trim() ? '#667eea' : '#d1d5db',
+              background: item.name.trim() ? '#667eea' : 'var(--disabled)',
               color: 'white',
               border: 'none',
               borderRadius: '8px',
@@ -669,7 +672,7 @@ function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAn
               minWidth: '100px',
               minHeight: '44px',
               padding: isMobile ? '12px' : '10px',
-              background: item.name.trim() ? '#10b981' : '#d1d5db',
+              background: item.name.trim() ? '#10b981' : 'var(--disabled)',
               color: 'white',
               border: 'none',
               borderRadius: '8px',
@@ -1026,12 +1029,12 @@ const RecipeCard = memo(function RecipeCard({ recipe, inventory, onEdit, onDelet
   }
 
   return (
-    <div style={{ background: '#f9fafb', borderRadius: '8px', padding: '16px', border: '1px solid #e5e7eb' }}>
+    <div style={{ background: 'var(--surface-muted)', borderRadius: '8px', padding: '16px', border: '1px solid var(--border)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
         <div>
           <h3 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: '600' }}>{recipe.name}</h3>
           {recipe.tags && (
-            <p style={{ margin: 0, fontSize: '12px', color: '#6b7280' }}>{recipe.tags}</p>
+            <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>{recipe.tags}</p>
           )}
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -1050,7 +1053,7 @@ const RecipeCard = memo(function RecipeCard({ recipe, inventory, onEdit, onDelet
                 <>
                   {' ✓'}
                   {ing.matchedItem && ing.matchedItem.toLowerCase() !== ing.name.toLowerCase() && (
-                    <span style={{ fontSize: '12px', color: '#6b7280', fontStyle: 'italic' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
                       {' '}(using {ing.matchedBrand ? `${ing.matchedBrand} ` : ''}{ing.matchedItem})
                     </span>
                   )}
@@ -1094,7 +1097,7 @@ const RecipeCard = memo(function RecipeCard({ recipe, inventory, onEdit, onDelet
             flex: 1,
             minWidth: '120px',
             padding: '8px',
-            background: canMake ? '#10b981' : '#d1d5db',
+            background: canMake ? '#10b981' : 'var(--disabled)',
             color: 'white',
             border: 'none',
             borderRadius: '6px',
@@ -1147,7 +1150,7 @@ const RecipeCard = memo(function RecipeCard({ recipe, inventory, onEdit, onDelet
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              background: 'white',
+              background: 'var(--surface)',
               borderRadius: '12px',
               padding: isMobile ? '20px' : '24px',
               maxWidth: '500px',
@@ -1169,16 +1172,16 @@ const RecipeCard = memo(function RecipeCard({ recipe, inventory, onEdit, onDelet
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(0,0,0,0.05)',
+                background: 'var(--overlay-btn-bg)',
                 border: 'none',
                 borderRadius: '50%',
                 fontSize: '20px',
                 cursor: 'pointer',
-                color: '#6b7280',
+                color: 'var(--text-muted)',
                 transition: 'all 0.2s'
               }}
-              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(0,0,0,0.1)'}
-              onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(0,0,0,0.05)'}
+              onMouseEnter={(e) => e.currentTarget.style.background = 'var(--overlay-btn-bg-hover)'}
+              onMouseLeave={(e) => e.currentTarget.style.background = 'var(--overlay-btn-bg)'}
               aria-label="Close"
             >
               ✕
@@ -1186,17 +1189,17 @@ const RecipeCard = memo(function RecipeCard({ recipe, inventory, onEdit, onDelet
             <h3 style={{ margin: '0 0 16px 0', fontSize: '20px', fontWeight: '600', paddingRight: '40px' }}>
               Select Bottles
             </h3>
-            <p style={{ margin: '0 0 20px 0', fontSize: '14px', color: '#6b7280' }}>
+            <p style={{ margin: '0 0 20px 0', fontSize: '14px', color: 'var(--text-muted)' }}>
               Multiple options found. Choose which bottle to use for each ingredient:
             </p>
 
             {ingredientStatus
               .filter(ing => ing.hasMultipleOptions)
               .map((ing, idx) => (
-                <div key={idx} style={{ marginBottom: '24px', padding: '16px', background: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                <div key={idx} style={{ marginBottom: '24px', padding: '16px', background: 'var(--surface-muted)', borderRadius: '8px', border: '1px solid var(--border)' }}>
                   <div style={{ marginBottom: '12px' }}>
-                    <strong style={{ fontSize: '16px', color: '#111' }}>{ing.name}</strong>
-                    <span style={{ fontSize: '14px', color: '#6b7280', marginLeft: '8px' }}>
+                    <strong style={{ fontSize: '16px', color: 'var(--text)' }}>{ing.name}</strong>
+                    <span style={{ fontSize: '14px', color: 'var(--text-muted)', marginLeft: '8px' }}>
                       ({ing.amount} {ing.unit})
                     </span>
                   </div>
@@ -1214,18 +1217,18 @@ const RecipeCard = memo(function RecipeCard({ recipe, inventory, onEdit, onDelet
                           alignItems: 'flex-start',
                           padding: '16px',
                           marginBottom: '8px',
-                          background: isSelected ? '#eff6ff' : 'white',
-                          border: isSelected ? '2px solid #3b82f6' : '1px solid #d1d5db',
+                          background: isSelected ? 'var(--selected-bg)' : 'var(--surface)',
+                          border: isSelected ? '2px solid #3b82f6' : '1px solid var(--border-strong)',
                           borderRadius: '6px',
                           cursor: 'pointer',
                           transition: 'all 0.2s',
                           minHeight: '52px'
                         }}
                         onMouseEnter={(e) => {
-                          if (!isSelected) e.currentTarget.style.background = '#f3f4f6'
+                          if (!isSelected) e.currentTarget.style.background = 'var(--surface-hover)'
                         }}
                         onMouseLeave={(e) => {
-                          if (!isSelected) e.currentTarget.style.background = 'white'
+                          if (!isSelected) e.currentTarget.style.background = 'var(--surface)'
                         }}
                       >
                         <input
@@ -1241,11 +1244,11 @@ const RecipeCard = memo(function RecipeCard({ recipe, inventory, onEdit, onDelet
                           style={{ marginRight: '14px', marginTop: '2px', width: '20px', height: '20px', cursor: 'pointer', flexShrink: 0 }}
                         />
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: '14px', fontWeight: '600', color: '#111', wordBreak: 'break-word' }}>
+                          <div style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text)', wordBreak: 'break-word' }}>
                             {match.brand && `${match.brand} `}{match.name}
                           </div>
                           {match.amountRemaining && !isNaN(parseFloat(match.amountRemaining)) && (
-                            <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
                               {Math.round(parseFloat(match.amountRemaining))} ml remaining
                             </div>
                           )}
@@ -1345,9 +1348,12 @@ function App() {
 
   // #7: Dark mode state
   const [darkMode, setDarkMode] = useState(() => {
-    const saved = localStorage.getItem('darkMode')
-    if (saved !== null) return saved === 'true'
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches || false
+    const dark = resolveDarkMode(
+      readStoredDarkMode(),
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches
+    )
+    applyTheme(dark)
+    return dark
   })
 
   // #5: Pull-to-refresh state
@@ -1386,7 +1392,7 @@ function App() {
   const fieldLabelStyle = {
     display: 'block',
     fontSize: '13px',
-    color: '#4b5563',
+    color: 'var(--text-secondary)',
     fontWeight: 600,
     marginBottom: '4px'
   }
@@ -1394,7 +1400,9 @@ function App() {
     width: '100%',
     padding: '8px',
     borderRadius: '6px',
-    border: '1px solid #d1d5db',
+    border: '1px solid var(--border-strong)',
+    background: 'var(--input-bg)',
+    color: 'var(--text)',
     fontSize: '14px'
   }
 
@@ -1590,10 +1598,10 @@ function App() {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
-  // #7: Dark mode persistence
+  // #7: Dark mode persistence + html/body class (CSS variables live on html.dark-mode)
   useEffect(() => {
-    localStorage.setItem('darkMode', darkMode)
-    document.body.classList.toggle('dark-mode', darkMode)
+    persistDarkMode(darkMode)
+    applyTheme(darkMode)
   }, [darkMode])
 
   // Auto-scroll to bottom
@@ -2207,13 +2215,15 @@ function App() {
       height: '100dvh',
       maxWidth: '800px',
       margin: '0 auto',
-      fontFamily: 'system-ui, -apple-system, sans-serif'
+      fontFamily: 'system-ui, -apple-system, sans-serif',
+      background: 'var(--bg)',
+      color: 'var(--text)'
     }}>
       {/* Header - Desktop Only or Simplified Mobile */}
       {!isMobile && (
         <div style={{
           padding: '16px',
-          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          background: 'var(--header-gradient)',
           color: 'white'
         }}>
           {/* Purple Moonz Branding */}
@@ -2387,7 +2397,7 @@ function App() {
       {isMobile && (
         <div style={{
           padding: '12px 16px',
-          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          background: 'var(--header-gradient)',
           color: 'white',
           display: 'flex',
           justifyContent: 'space-between',
@@ -2474,7 +2484,7 @@ function App() {
               overflowY: 'auto',
               padding: '16px',
               paddingBottom: isMobile ? 'calc(100px + 64px + env(safe-area-inset-bottom))' : '16px', // #2: Space for fixed input + bottom tab bar on mobile
-              background: '#f5f5f5'
+              background: 'var(--bg)'
             }}
           >
             {messages.length > 0 && (
@@ -2502,7 +2512,7 @@ function App() {
             {messages.length === 0 && (
               <div style={{
                 textAlign: 'center',
-                color: '#666',
+                color: 'var(--text-muted)',
                 marginTop: '40px'
               }}>
                 <p style={{ fontSize: '18px', marginBottom: '16px' }}>👋 Welcome!</p>
@@ -2510,7 +2520,7 @@ function App() {
                   Ask me to make you a drink, suggest cocktails based on your ingredients,<br/>
                   or help you manage your bar inventory.
                 </p>
-                <p style={{ fontSize: '12px', marginTop: '16px', color: '#999' }}>
+                <p style={{ fontSize: '12px', marginTop: '16px', color: 'var(--text-faint)' }}>
                   Try: "Make me a margarita" or "What can I make with vodka?"
                 </p>
               </div>
@@ -2530,9 +2540,9 @@ function App() {
                     maxWidth: '80%',
                     padding: '12px 16px',
                     borderRadius: '16px',
-                    background: msg.role === 'user' ? '#667eea' : 'white',
-                    color: msg.role === 'user' ? 'white' : '#333',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+                    background: msg.role === 'user' ? '#667eea' : 'var(--chat-assistant-bg)',
+                    color: msg.role === 'user' ? 'white' : 'var(--chat-assistant-text)',
+                    boxShadow: 'var(--shadow)',
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-word'
                   }}
@@ -2547,10 +2557,10 @@ function App() {
                 <div style={{
                   padding: '12px 16px',
                   borderRadius: '16px',
-                  background: 'white',
-                  boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                  background: 'var(--surface)',
+                  boxShadow: 'var(--shadow)'
                 }}>
-                  <span style={{ color: '#667eea' }}>Mixing up a response...</span>
+                  <span style={{ color: 'var(--accent)' }}>Mixing up a response...</span>
                 </div>
               </div>
             )}
@@ -2562,8 +2572,8 @@ function App() {
           <div style={{
             padding: '16px',
             paddingBottom: isMobile ? `calc(16px + env(safe-area-inset-bottom))` : '16px',
-            background: 'white',
-            borderTop: '1px solid #e0e0e0',
+            background: 'var(--surface)',
+            borderTop: '1px solid var(--border)',
             ...(isMobile ? {
               position: 'fixed',
               bottom: 0,
@@ -2585,7 +2595,7 @@ function App() {
                   flex: 1,
                   padding: '12px 16px',
                   borderRadius: '24px',
-                  border: '2px solid #e0e0e0',
+                  border: '2px solid var(--border)',
                   fontSize: '14px',
                   outline: 'none'
                 }}
@@ -2594,7 +2604,7 @@ function App() {
                 onClick={sendMessage}
                 disabled={loading || !input.trim()}
                 style={{
-                  background: loading || !input.trim() ? '#ccc' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  background: loading || !input.trim() ? 'var(--disabled)' : 'var(--header-gradient)',
                   color: 'white',
                   border: 'none',
                   borderRadius: '24px',
@@ -2624,7 +2634,7 @@ function App() {
             flex: 1,
             overflowY: 'auto',
             padding: '16px',
-            background: '#f5f5f5',
+            background: 'var(--bg)',
             position: 'relative'
           }}
         >
@@ -2640,7 +2650,7 @@ function App() {
               pointerEvents: 'none'
             }}>
               <div style={{
-                background: 'white',
+                background: 'var(--surface)',
                 borderRadius: '50%',
                 width: '40px',
                 height: '40px',
@@ -2672,10 +2682,10 @@ function App() {
             </div>
           )}
           <div style={{
-            background: 'white',
+            background: 'var(--surface)',
             borderRadius: '12px',
             padding: '20px',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+            boxShadow: 'var(--shadow)'
           }}>
             <div style={{
               display: 'flex',
@@ -2750,7 +2760,7 @@ function App() {
                         position: 'absolute',
                         top: '48px',
                         right: '0',
-                        background: 'white',
+                        background: 'var(--surface)',
                         borderRadius: '12px',
                         boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
                         padding: '8px',
@@ -2766,7 +2776,7 @@ function App() {
                           style={{
                             width: '100%',
                             background: 'transparent',
-                            color: '#111',
+                            color: 'var(--text)',
                             border: 'none',
                             padding: '12px 16px',
                             borderRadius: '8px',
@@ -2778,7 +2788,7 @@ function App() {
                             gap: '8px',
                             transition: 'background 0.2s'
                           }}
-                          onMouseEnter={(e) => e.target.style.background = '#f3f4f6'}
+                          onMouseEnter={(e) => e.target.style.background = 'var(--surface-hover)'}
                           onMouseLeave={(e) => e.target.style.background = 'transparent'}
                         >
                           <span>📥</span> Export CSV
@@ -2791,7 +2801,7 @@ function App() {
                           style={{
                             width: '100%',
                             background: 'transparent',
-                            color: '#111',
+                            color: 'var(--text)',
                             border: 'none',
                             padding: '12px 16px',
                             borderRadius: '8px',
@@ -2803,7 +2813,7 @@ function App() {
                             gap: '8px',
                             transition: 'background 0.2s'
                           }}
-                          onMouseEnter={(e) => e.target.style.background = '#f3f4f6'}
+                          onMouseEnter={(e) => e.target.style.background = 'var(--surface-hover)'}
                           onMouseLeave={(e) => e.target.style.background = 'transparent'}
                         >
                           <span>📤</span> Export JSON
@@ -2816,7 +2826,7 @@ function App() {
                           style={{
                             width: '100%',
                             background: 'transparent',
-                            color: '#111',
+                            color: 'var(--text)',
                             border: 'none',
                             padding: '12px 16px',
                             borderRadius: '8px',
@@ -2828,7 +2838,7 @@ function App() {
                             gap: '8px',
                             transition: 'background 0.2s'
                           }}
-                          onMouseEnter={(e) => e.target.style.background = '#f3f4f6'}
+                          onMouseEnter={(e) => e.target.style.background = 'var(--surface-hover)'}
                           onMouseLeave={(e) => e.target.style.background = 'transparent'}
                         >
                           <span>📂</span> Import JSON
@@ -2923,7 +2933,7 @@ function App() {
                     style={{
                       width: '100%',
                       background: generatingNotes ? 'transparent' : 'transparent',
-                      color: generatingNotes ? '#a78bfa' : '#111',
+                      color: generatingNotes ? '#a78bfa' : 'var(--text)',
                       border: 'none',
                       padding: '12px 16px',
                       borderRadius: '8px',
@@ -2935,7 +2945,7 @@ function App() {
                       gap: '8px',
                       transition: 'background 0.2s'
                     }}
-                    onMouseEnter={(e) => !generatingNotes && (e.target.style.background = '#f3f4f6')}
+                    onMouseEnter={(e) => !generatingNotes && (e.target.style.background = 'var(--surface-hover)')}
                     onMouseLeave={(e) => e.target.style.background = 'transparent'}
                   >
                     <span>✨</span> {generatingNotes ? 'Generating...' : 'Generate Flavor Notes'}
@@ -3033,7 +3043,7 @@ function App() {
                           onClick={bulkDelete}
                           disabled={selectedItems.size === 0}
                           style={{
-                            background: selectedItems.size === 0 ? '#d1d5db' : '#ef4444',
+                            background: selectedItems.size === 0 ? 'var(--disabled)' : '#ef4444',
                             color: 'white',
                             border: 'none',
                             padding: '8px 16px',
@@ -3087,7 +3097,7 @@ function App() {
                     <p style={{
                       marginTop: '12px',
                       fontSize: '13px',
-                      color: generatingNotes ? '#2563eb' : '#047857'
+                      color: generatingNotes ? 'var(--status-info)' : 'var(--status-ok)'
                     }}>
                       {noteStatus}
                     </p>
@@ -3107,7 +3117,7 @@ function App() {
                   width: '100%',
                   padding: '12px 16px',
                   borderRadius: '8px',
-                  border: '2px solid #e0e0e0',
+                  border: '2px solid var(--border)',
                   fontSize: isMobile ? '12px' : '14px',
                   outline: 'none'
                 }}
@@ -3117,8 +3127,8 @@ function App() {
             {/* Shopping List Section */}
             {shoppingList.length > 0 && (
               <div style={{
-                background: '#fef3c7',
-                border: '2px solid #fbbf24',
+                background: 'var(--warning-bg)',
+                border: '2px solid var(--warning-border)',
                 borderRadius: '8px',
                 padding: '16px',
                 marginBottom: '16px'
@@ -3132,7 +3142,7 @@ function App() {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     padding: '8px',
-                    background: 'white',
+                    background: 'var(--surface)',
                     borderRadius: '4px',
                     marginBottom: '8px',
                     flexDirection: isMobile ? 'column' : 'row',
@@ -3188,7 +3198,7 @@ function App() {
             )}
 
             {inventory.length === 0 ? (
-              <div style={{ textAlign: 'center', color: '#666', padding: '40px 0' }}>
+              <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '40px 0' }}>
                 <p>Your bar is empty!</p>
                 <button
                   onClick={addInventoryItem}
@@ -3249,7 +3259,8 @@ function App() {
                         flexDirection: 'column',
                         gap: '12px',
                         padding: '12px',
-                        background: '#f9fafb',
+                        background: 'var(--surface-muted)',
+                        border: '1px solid var(--border)',
                         borderRadius: '8px',
                         marginBottom: '8px'
                       }}
@@ -3348,7 +3359,7 @@ function App() {
                                     const newUnit = e.target.value
                                     setItemUnits({ ...itemUnits, [`${idx}-bottle`]: newUnit })
                                   }}
-                                  style={{ padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '12px' }}
+                                  style={{ padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '12px' }}
                                 >
                                   <option value="ml">ml</option>
                                   <option value="L">L</option>
@@ -3381,7 +3392,7 @@ function App() {
                                     const newUnit = e.target.value
                                     setItemUnits({ ...itemUnits, [`${idx}-remaining`]: newUnit })
                                   }}
-                                  style={{ padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '12px' }}
+                                  style={{ padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '12px' }}
                                 >
                                   <option value="ml">ml</option>
                                   <option value="L">L</option>
@@ -3473,27 +3484,27 @@ function App() {
                               ) : null
                             })()}
                           </div>
-                          <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                          <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                             {item.type || 'Type not set'}
                           </div>
-                          <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                          <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                             {item.proof ? `Proof: ${item.proof}` : 'Proof not set'}
                           </div>
-                          <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                          <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                             {item.bottleSizeMl ? `Bottle size: ${item.bottleSizeMl} ml` : 'Bottle size not set'}
                           </div>
-                          <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                          <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                             {item.amountRemaining
                               ? `Remaining: ${item.amountRemaining} ml`
                               : 'Amount remaining not set'}
                           </div>
                           {parseBottleCount(item.bottleCount) > 1 && (
-                            <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                            <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                               Qty: {parseBottleCount(item.bottleCount)} bottles
                             </div>
                           )}
                           {item.barcode && (
-                            <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                            <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                               Barcode: {item.barcode}
                             </div>
                           )}
@@ -3504,7 +3515,7 @@ function App() {
                             />
                           )}
                           {item.flavorNotes && (
-                            <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#374151' }}>
+                            <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                               Notes: {item.flavorNotes}
                             </div>
                           )}
@@ -3664,7 +3675,8 @@ function App() {
                               flexDirection: 'column',
                               gap: '12px',
                               padding: isMobile ? '16px' : '12px',
-                              background: '#f9fafb',
+                              background: 'var(--surface-muted)',
+                              border: '1px solid var(--border)',
                               borderRadius: '8px',
                               marginBottom: '8px'
                             }}
@@ -3760,7 +3772,7 @@ function App() {
                                           const newUnit = e.target.value
                                           setItemUnits({ ...itemUnits, [`${idx}-bottle`]: newUnit })
                                         }}
-                                        style={{ padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '12px' }}
+                                        style={{ padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '12px' }}
                                       >
                                         <option value="ml">ml</option>
                                         <option value="L">L</option>
@@ -3790,7 +3802,7 @@ function App() {
                                           const newUnit = e.target.value
                                           setItemUnits({ ...itemUnits, [`${idx}-remaining`]: newUnit })
                                         }}
-                                        style={{ padding: '8px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '12px' }}
+                                        style={{ padding: '8px', borderRadius: '6px', border: '1px solid var(--border-strong)', fontSize: '12px' }}
                                       >
                                         <option value="ml">ml</option>
                                         <option value="L">L</option>
@@ -3882,27 +3894,27 @@ function App() {
                                     ) : null
                                   })()}
                                 </div>
-                                <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                                <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                                   {item.type || 'Type not set'}
                                 </div>
-                                <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                                <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                                   {item.proof ? `Proof: ${item.proof}` : 'Proof not set'}
                                 </div>
-                                <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                                <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                                   {item.bottleSizeMl ? `Bottle size: ${item.bottleSizeMl} ml` : 'Bottle size not set'}
                                 </div>
-                                <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                                <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                                   {item.amountRemaining
                                     ? `Remaining: ${item.amountRemaining} ml`
                                     : 'Amount remaining not set'}
                                 </div>
                                 {parseBottleCount(item.bottleCount) > 1 && (
-                                  <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                                  <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                                     Qty: {parseBottleCount(item.bottleCount)} bottles
                                   </div>
                                 )}
                                 {item.barcode && (
-                                  <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#4b5563' }}>
+                                  <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                                     Barcode: {item.barcode}
                                   </div>
                                 )}
@@ -3913,7 +3925,7 @@ function App() {
                                   />
                                 )}
                                 {item.flavorNotes && (
-                                  <div style={{ fontSize: isMobile ? '12px' : '13px', color: '#374151' }}>
+                                  <div style={{ fontSize: isMobile ? '12px' : '13px', color: 'var(--text-secondary)' }}>
                                     Notes: {item.flavorNotes}
                                   </div>
                                 )}
@@ -4028,9 +4040,9 @@ function App() {
                     onClick={() => openAddItemModal()}
                     style={{
                       width: '100%',
-                      background: '#f3f4f6',
-                      color: '#667eea',
-                      border: '2px dashed #d1d5db',
+                      background: 'var(--surface-hover)',
+                      color: 'var(--accent)',
+                      border: '2px dashed var(--border-strong)',
                       padding: '12px',
                       borderRadius: '8px',
                       cursor: 'pointer',
@@ -4055,14 +4067,14 @@ function App() {
             flex: 1,
             overflowY: 'auto',
             padding: '16px',
-            background: '#f5f5f5'
+            background: 'var(--bg)'
           }}
         >
           <div style={{
-            background: 'white',
+            background: 'var(--surface)',
             borderRadius: '12px',
             padding: '20px',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+            boxShadow: 'var(--shadow)'
           }}>
             <div style={{
               display: 'flex',
@@ -4102,7 +4114,7 @@ function App() {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {customRecipes.length === 0 ? (
-                  <div style={{ textAlign: 'center', color: '#666', padding: '40px 0' }}>
+                  <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '40px 0' }}>
                     <p>No recipes yet!</p>
                     <p style={{ fontSize: '14px', marginTop: '8px' }}>Create your first custom recipe to get started.</p>
                   </div>
@@ -4139,7 +4151,7 @@ function App() {
             width: '56px',
             height: '56px',
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            background: 'var(--header-gradient)',
             color: 'white',
             border: 'none',
             fontSize: '24px',
@@ -4269,7 +4281,7 @@ function App() {
                 width: '56px',
                 height: '56px',
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                background: 'var(--header-gradient)',
                 color: 'white',
                 border: 'none',
                 fontSize: '24px',
@@ -4290,11 +4302,13 @@ function App() {
 
       {/* Menu Editor View */}
       {currentView === 'menu' && (
-        <MenuEditor
-          inventory={inventory}
-          customRecipes={customRecipes}
-          onClose={() => setCurrentView('chat')}
-        />
+        <div style={{ flex: 1, overflow: 'auto', background: 'var(--bg)', color: 'var(--text)', minHeight: 0, paddingBottom: '80px' }}>
+          <MenuEditor
+            inventory={inventory}
+            customRecipes={customRecipes}
+            onClose={() => setCurrentView('chat')}
+          />
+        </div>
       )}
 
       {/* Add Inventory Modal */}
