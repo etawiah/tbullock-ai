@@ -18,6 +18,7 @@ import {
   productToInventoryItem
 } from '../shared/barcode.js'
 import { applyTheme, persistDarkMode, readStoredDarkMode, resolveDarkMode } from './theme'
+import { beginUserMedia, stopStream } from './camera'
 
 // Unit conversion utilities
 const ozToMl = (oz) => oz * 29.5735
@@ -1367,6 +1368,8 @@ function App() {
   const [maintenanceMenuOpen, setMaintenanceMenuOpen] = useState(false)
 
   const [scanOpen, setScanOpen] = useState(false)
+  const [scanStreamPromise, setScanStreamPromise] = useState(null)
+  const scanHeldStreamRef = useRef(null)
   const [scanMatch, setScanMatch] = useState(null)
   const [lookupStatus, setLookupStatus] = useState('')
   const [lookupSource, setLookupSource] = useState('')
@@ -1783,11 +1786,29 @@ function App() {
     return source
   }
 
+  const requestScanCamera = () => {
+    stopStream(scanHeldStreamRef.current)
+    scanHeldStreamRef.current = null
+    const streamPromise = beginUserMedia()
+    streamPromise.then((stream) => {
+      scanHeldStreamRef.current = stream
+    }).catch(() => {})
+    setScanStreamPromise(streamPromise)
+  }
+
+  const closeScanner = () => {
+    setScanOpen(false)
+    setScanStreamPromise(null)
+    stopStream(scanHeldStreamRef.current)
+    scanHeldStreamRef.current = null
+  }
+
   const openScanner = () => {
     hapticFeedback('light')
     setFabMenuOpen(false)
     setMaintenanceMenuOpen(false)
     setScanMatch(null)
+    requestScanCamera()
     flushSync(() => {
       setScanOpen(true)
     })
@@ -1816,7 +1837,7 @@ function App() {
 
   const handleScannedBarcode = async (rawCode) => {
     const code = normalizeBarcode(rawCode)
-    setScanOpen(false)
+    closeScanner()
     if (!code) return
 
     const match = findInventoryByBarcode(inventory, code)
@@ -4331,8 +4352,10 @@ function App() {
 
       <BarcodeScanner
         isOpen={scanOpen}
+        streamPromise={scanStreamPromise}
+        onRequestCamera={requestScanCamera}
         onDetected={handleScannedBarcode}
-        onClose={() => setScanOpen(false)}
+        onClose={closeScanner}
         isMobile={isMobile}
       />
 

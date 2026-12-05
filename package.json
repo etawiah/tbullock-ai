@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:scanner-firefox": "node scripts/firefox-scanner-preview.mjs",
+    "test:scanner-firefox-hang": "node scripts/firefox-scanner-hang.mjs",
     "deploy": "npm run deploy:app && npm run deploy:menu",
     "deploy:app": "npm run build && wrangler pages deploy dist --project-name=ai-bartender",
     "deploy:menu": "wrangler pages deploy barmenu-public --project-name=barmenu",
@@ -17,6 +18,7 @@
     "worker:deploy": "wrangler deploy"
   },
   "dependencies": {
+    "@zxing/browser": "^0.2.1",
     "csv-parse": "^6.1.0",
     "html5-qrcode": "^2.3.8",
     "react": "^18.3.1",
