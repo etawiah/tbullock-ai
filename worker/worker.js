@@ -2,6 +2,8 @@
 // Frontend (bartender.tawiah.net) is protected by Cloudflare Access
 // Worker endpoints trust authenticated requests from the protected frontend
 
+import { lookupBarcode, upsertBarcodeCatalog } from './barcodeLookup.js'
+
 const flavorNotesCache = new Map();
 
 const sanitizeSecret = (value) => {
@@ -210,7 +212,21 @@ export default {
       if (url.pathname === '/api/inventory' && request.method === 'POST') {
         const { inventory } = await request.json();
         await env.BARTENDER_KV.put('inventory', JSON.stringify(inventory));
+        try {
+          await upsertBarcodeCatalog(env, inventory);
+        } catch (error) {
+          console.error('Failed to update barcode catalog:', error);
+        }
         return new Response(JSON.stringify({ success: true }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      // Route: Lookup a bottle barcode (catalog, Open Food Facts, then UPCitemdb trial)
+      if (url.pathname === '/api/barcode-lookup' && request.method === 'GET') {
+        const code = url.searchParams.get('code') || '';
+        const result = await lookupBarcode(code, env);
+        return new Response(JSON.stringify(result), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       }

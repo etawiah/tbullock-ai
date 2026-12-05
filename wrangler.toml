@@ -23,3 +23,4 @@ preview_id = "d55eed47007140c0be8b759b3789bfbd"
 # Secrets (set these with: wrangler secret put GEMINI_API_KEY)
 # GEMINI_API_KEY - Your Google Gemini API key (required for chat endpoint)
 # GROQ_API_KEY - Your Groq API key (optional, used as fallback for chat)
+# UPCITEMDB_API_KEY - Optional paid UPCitemdb key. If unset, barcode lookup uses the free trial endpoint.

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added - Bottle barcode scanning
+- Scan a UPC/EAN from Inventory (native `BarcodeDetector` with html5-qrcode fallback) or type the code by hand
+- Persist `barcode` and `bottleCount` on inventory items without dropping existing bottles
+- Lookup unknown codes via the confirmed-barcode catalog, Open Food Facts, then UPCitemdb's free trial endpoint
+- Known barcodes bump bottle quantity instead of creating a duplicate
+
 ### Added - Mobile UX Improvements (2025-01-08)
 
 #### 🎯 Core Mobile Experience
