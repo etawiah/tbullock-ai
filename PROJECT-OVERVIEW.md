@@ -183,7 +183,7 @@ This is optional - the site is already "secured" by obscurity (only those with t
 - Verify free tier quota (ai.google.dev)
 
 **"Not Found" errors**
-- Verify WORKER_URL in App.jsx matches deployed worker
+- Verify WORKER_URL in App.jsx is `'/api'` and Pages routes `/api` to the worker
 - Check worker is deployed successfully
 
 **Inventory not saving**

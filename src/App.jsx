@@ -1397,7 +1397,7 @@ function App() {
     fontSize: '14px'
   }
 
-  const WORKER_URL = 'https://bartender-api.eugene-tawiah.workers.dev/api' // Cloudflare Worker endpoint
+  const WORKER_URL = '/api' // Same-origin Pages route to the worker (workers.dev is disabled)
 
   // Load all data on mount
   useEffect(() => {

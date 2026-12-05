@@ -29,7 +29,7 @@
                        ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │              Cloudflare Worker (API Layer)                      │
-│         bartender-api.YOUR_NAME.workers.dev                     │
+│         bartender.tawiah.net/api  (not *.workers.dev)           │
 │                                                                 │
 │  ┌──────────────────────────────────────────────────────┐     │
 │  │           API Router & Logic                         │     │
@@ -205,10 +205,11 @@ Your Computer              GitHub Repository
      │                            │
      │ git push                   │
      ▼                            ▼
-GitHub Repo  ────────────→  Cloudflare Pages
+GitHub Repo                 Cloudflare Pages (ai-bartender)
                                   │
-                                  │ Auto-build
-                                  │ on git push
+                                  │ Manual: npm run build &&
+                                  │ wrangler pages deploy dist
+                                  │ --project-name=ai-bartender
                                   ▼
                             bartender.tawiah.net
                             
@@ -218,7 +219,7 @@ Your Computer              Cloudflare
      │ wrangler deploy          │
      ▼                          ▼
 Cloudflare Worker ────────→ Live API
-bartender-api.workers.dev
+bartender.tawiah.net/api
 ```
 
 ## Technology Stack

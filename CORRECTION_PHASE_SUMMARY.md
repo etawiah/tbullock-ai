@@ -120,7 +120,7 @@ Changes:
 
 Changes:
 1. Added JavaScript section at end
-2. `loadMenu()` function fetches from `https://bartender-api.eugene-tawiah.workers.dev/api/menu`
+2. `loadMenu()` function fetches from `/api/menu`
 3. `renderMenu()` function dynamically creates HTML
 4. Groups items by primarySpirit
 5. Uses emoji icons for each spirit type
@@ -273,7 +273,7 @@ Open DevTools on barmenu.tawiah.net:
 | Code lines | 4400+ | 650 |
 | Complexity | High (fetchFavorite, checkAvailability) | Low (direct state) |
 | Documentation | 2500+ lines | This summary |
-| Endpoint location | barmenu-api.workers.dev | bartender-api.workers.dev |
+| Endpoint location | barmenu-api.workers.dev | bartender.tawiah.net/api |
 | Menu storage | barmenu KV | bartender KV |
 | Simplification | None | 85% reduction |
 

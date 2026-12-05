@@ -30,21 +30,24 @@ Use this checklist to ensure you've completed all steps:
 - [ ] Updated `wrangler.toml` with KV namespace ID
 - [ ] Set API key secret: `wrangler secret put GEMINI_API_KEY`
 - [ ] Deployed worker: `wrangler deploy`
-- [ ] Saved worker URL (e.g., https://bartender-api.YOUR_NAME.workers.dev)
+- [ ] Routed `/api` on bartender.tawiah.net to the worker (do **not** use `*.workers.dev`; it is disabled, error 1042)
 
 ## ☐ Frontend Configuration
 
-- [ ] Updated `src/App.jsx` with worker URL
-- [ ] Changed `const WORKER_URL = '/api'` to `const WORKER_URL = 'https://YOUR_WORKER_URL/api'`
-- [ ] Committed changes to GitHub
+- [ ] `WORKER_URL` in `src/App.jsx` and `src/components/MenuEditor.jsx` is `'/api'`
+- [ ] No `workers.dev` URL is hardcoded in the frontend
 
 ## ☐ Cloudflare Pages Setup
 
-- [ ] Connected GitHub repository to Cloudflare Pages
-- [ ] Set build command: `npm run build`
-- [ ] Set build output directory: `dist`
-- [ ] Deployment successful
-- [ ] Site is accessible at the provided pages.dev URL
+The production Pages project is **`ai-bartender`**. It is **not** Git-connected. Deploy it by hand:
+
+```bash
+npm run build && wrangler pages deploy dist --project-name=ai-bartender
+```
+
+- [ ] Manual Pages deploy succeeded
+- [ ] Site is accessible at bartender.tawiah.net
+- [ ] `bartender.tawiah.net/api` reaches the worker
 
 ## ☐ Custom Domain Setup
 
@@ -94,7 +97,8 @@ If something didn't work:
    - Test API key at https://ai.google.dev/
 
 2. **"Not Found" or network errors**
-   - Verify WORKER_URL in App.jsx is correct
+   - Confirm `WORKER_URL` is `'/api'` (not a `workers.dev` URL)
+   - Confirm Pages `/api` is routed to the worker
    - Check worker deployed successfully
    - Ensure KV namespace ID is correct in wrangler.toml
 
