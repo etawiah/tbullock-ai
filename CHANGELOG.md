@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - Scan camera black rectangle (Firefox)
+- html5-qrcode fallback (Firefox for Android has no `BarcodeDetector`) now starts in an in-flow preview with a real width and height, not an `absolute; inset: 0` overlay that collapses when the library sets `position: relative`
+- `Html5Qrcode.start({ facingMode: 'environment' })` falls back to the first camera from `Html5Qrcode.getCameras()`; do not pass `aspectRatio` (that `applyConstraints` call can black the preview)
+- Patch the library video with `playsinline` / `muted` and await `play()`; show permission / no-camera / insecure-context errors on screen while keeping manual entry visible
+
 ### Added - Bottle barcode scanning
 - Scan a UPC/EAN from Inventory (native `BarcodeDetector` with html5-qrcode fallback) or type the code by hand
 - Persist `barcode` and `bottleCount` on inventory items without dropping existing bottles

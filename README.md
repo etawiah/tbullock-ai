@@ -231,7 +231,7 @@ This creates `public/icon-192.png` and `public/icon-512.png` from `public/favico
 4. If that barcode is already on an inventory item, bump its bottle quantity (this also adds one full bottle to remaining volume when size is known)
 5. If it's new, the app looks it up (saved catalog → Open Food Facts → UPCitemdb trial) and prefills name, brand, and spirit type
 6. Confirm or edit the form, then **Done**. Confirmed barcodes are remembered so the next scan is instant
-7. Allow camera access in Safari or Chrome if prompted. You can always type the barcode instead.
+7. Allow camera access if prompted (Firefox, Safari, or Chrome). You can always type the barcode instead. If the preview is blank, tap **Enable camera**.
 
 ### Creating Custom Recipes
 
@@ -392,6 +392,8 @@ UI Re-render
 | `src/App.jsx` | Main React component (3600+ lines) |
 | `src/inventory.js` | Inventory item shape, including barcode fields |
 | `src/components/BarcodeScanner.jsx` | Camera + manual barcode entry |
+| `src/html5Scanner.js` | Firefox / html5-qrcode camera start (sized container, facingMode fallback) |
+| `src/camera.js` | getUserMedia helpers, playsinline, on-screen camera errors |
 | `shared/barcode.js` | Barcode normalization, matching, and quantity bumping |
 | `worker/worker.js` | Cloudflare Worker API |
 | `worker/barcodeLookup.js` | Open Food Facts / UPCitemdb lookup and barcode catalog |

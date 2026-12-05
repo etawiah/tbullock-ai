@@ -1,5 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { isPlausibleBarcode, normalizeBarcode, parseBottleCount } from '../../shared/barcode.js'
+import {
+  attachStreamToVideo,
+  cameraErrorMessage,
+  prepareVideoElement,
+  requestCameraStream,
+  stopStream
+} from '../camera.js'
+import { startHtml5QrcodeScanner, stopHtml5QrcodeScanner } from '../html5Scanner.js'
+
+const SCANNER_PREVIEW_HEIGHT = 240
 
 const fieldInputStyle = (isMobile) => ({
   padding: isMobile ? '12px 10px' : '10px 8px',
@@ -25,98 +35,54 @@ const primaryButtonStyle = (enabled, isMobile, color = '#667eea') => ({
   fontWeight: 600
 })
 
-async function detectWithNative(video, onDetected, isStopped) {
-  if (typeof window === 'undefined' || typeof window.BarcodeDetector !== 'function') {
-    return false
-  }
+function canUseBarcodeDetector() {
+  return typeof window !== 'undefined' && typeof window.BarcodeDetector === 'function'
+}
 
+async function startNativeDecode(video, stream, onDetected, isStopped) {
   let detector
   try {
     detector = new window.BarcodeDetector({
       formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128']
     })
   } catch {
-    try {
-      detector = new window.BarcodeDetector()
-    } catch {
-      return false
-    }
+    detector = new window.BarcodeDetector()
   }
 
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: {
-      facingMode: { ideal: 'environment' },
-      width: { ideal: 1280 },
-      height: { ideal: 720 }
-    }
-  })
-
-  video.srcObject = stream
-  video.setAttribute('playsinline', 'true')
-  video.muted = true
-  await video.play()
+  await attachStreamToVideo(video, stream)
 
   const tick = async () => {
-    if (isStopped()) {
-      stream.getTracks().forEach((track) => track.stop())
-      return
-    }
+    if (isStopped()) return
     try {
       if (video.readyState >= 2) {
         const barcodes = await detector.detect(video)
         const value = barcodes?.[0]?.rawValue
         if (value && isPlausibleBarcode(value)) {
-          stream.getTracks().forEach((track) => track.stop())
           onDetected(normalizeBarcode(value))
           return
         }
       }
     } catch {
-      // Keep scanning while the frame isn't readable yet.
+      // Frame not readable yet.
     }
     requestAnimationFrame(tick)
   }
-
   requestAnimationFrame(tick)
-  return true
-}
-
-async function detectWithZxing(elementId, onDetected, isStopped) {
-  const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode')
-  const scanner = new Html5Qrcode(elementId, { verbose: false })
-  await scanner.start(
-    { facingMode: 'environment' },
-    {
-      fps: 8,
-      aspectRatio: 1.777,
-      formatsToSupport: [
-        Html5QrcodeSupportedFormats.EAN_13,
-        Html5QrcodeSupportedFormats.EAN_8,
-        Html5QrcodeSupportedFormats.UPC_A,
-        Html5QrcodeSupportedFormats.UPC_E,
-        Html5QrcodeSupportedFormats.CODE_128
-      ]
-    },
-    (decodedText) => {
-      if (isStopped()) return
-      if (isPlausibleBarcode(decodedText)) {
-        onDetected(normalizeBarcode(decodedText))
-      }
-    }
-  )
-  return scanner
 }
 
 export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }) {
   const videoRef = useRef(null)
   const fallbackIdRef = useRef(`barcode-reader-${Math.random().toString(36).slice(2)}`)
   const stoppedRef = useRef(false)
-  const zxingRef = useRef(null)
   const handledRef = useRef(false)
+  const html5Ref = useRef(null)
+  const nativeStreamRef = useRef(null)
+  const startGenerationRef = useRef(0)
   const [manualCode, setManualCode] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('Starting camera…')
+  const [busy, setBusy] = useState(false)
+  const [engine, setEngine] = useState(() => (canUseBarcodeDetector() ? 'native' : 'html5'))
 
   const onDetectedRef = useRef(onDetected)
   onDetectedRef.current = onDetected
@@ -128,42 +94,72 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
     onDetectedRef.current(code)
   }
 
-  useEffect(() => {
+  const releaseCamera = async () => {
+    stopStream(nativeStreamRef.current)
+    nativeStreamRef.current = null
+    const video = videoRef.current
+    if (video) video.srcObject = null
+    const scanner = html5Ref.current
+    html5Ref.current = null
+    await stopHtml5QrcodeScanner(scanner)
+  }
+
+  useLayoutEffect(() => {
     if (!isOpen) return undefined
 
     stoppedRef.current = false
     handledRef.current = false
-    setError('')
     setManualCode('')
+    setError('')
     setStatus('Starting camera…')
+    setEngine(canUseBarcodeDetector() ? 'native' : 'html5')
 
-    const isStopped = () => stoppedRef.current
+    const generation = ++startGenerationRef.current
+    const isStopped = () => stoppedRef.current || generation !== startGenerationRef.current
     let cancelled = false
 
     const start = async () => {
-      let nativeStarted = false
+      await releaseCamera()
+      if (cancelled || isStopped()) return
+
+      if (canUseBarcodeDetector() && videoRef.current) {
+        try {
+          const stream = await requestCameraStream()
+          if (cancelled || isStopped()) {
+            stopStream(stream)
+            return
+          }
+          nativeStreamRef.current = stream
+          await startNativeDecode(videoRef.current, stream, handleDetected, isStopped)
+          if (!cancelled && !isStopped()) {
+            setStatus('Point the camera at the barcode')
+            setError('')
+          }
+          return
+        } catch (err) {
+          console.warn('Native barcode detector unavailable, trying html5-qrcode:', err)
+          stopStream(nativeStreamRef.current)
+          nativeStreamRef.current = null
+          if (cancelled || isStopped()) return
+          setEngine('html5')
+        }
+      }
+
       try {
-        if (videoRef.current) {
-          nativeStarted = await detectWithNative(videoRef.current, handleDetected, isStopped)
+        if (!cancelled) setStatus('Starting camera…')
+        html5Ref.current = await startHtml5QrcodeScanner({
+          elementId: fallbackIdRef.current,
+          onDetected: handleDetected
+        })
+        if (!cancelled && !isStopped()) {
+          setStatus('Point the camera at the barcode')
+          setError('')
         }
       } catch (err) {
-        console.warn('Native barcode detector unavailable:', err)
-      }
-
-      if (nativeStarted) {
-        if (!cancelled) setStatus('Point the camera at the barcode')
-        return
-      }
-
-      try {
-        if (!cancelled) setStatus('Loading scanner…')
-        zxingRef.current = await detectWithZxing(fallbackIdRef.current, handleDetected, isStopped)
-        if (!cancelled) setStatus('Point the camera at the barcode')
-      } catch (err) {
         console.error('Barcode scanner failed to start:', err)
-        if (!cancelled) {
+        if (!cancelled && !isStopped()) {
           setStatus('')
-          setError('Camera unavailable. Type the barcode instead, or allow camera access and try again.')
+          setError(cameraErrorMessage(err))
         }
       }
     }
@@ -173,16 +169,8 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
     return () => {
       cancelled = true
       stoppedRef.current = true
-      const stream = videoRef.current?.srcObject
-      if (stream && typeof stream.getTracks === 'function') {
-        stream.getTracks().forEach((track) => track.stop())
-      }
-      if (videoRef.current) videoRef.current.srcObject = null
-      const scanner = zxingRef.current
-      zxingRef.current = null
-      if (scanner) {
-        scanner.stop().then(() => scanner.clear()).catch(() => {})
-      }
+      startGenerationRef.current += 1
+      releaseCamera()
     }
   }, [isOpen])
 
@@ -197,6 +185,61 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
     handleDetected(code)
   }
 
+  const enableCamera = async () => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setStatus('Starting camera…')
+    stoppedRef.current = false
+    handledRef.current = false
+    const generation = ++startGenerationRef.current
+    const isStopped = () => stoppedRef.current || generation !== startGenerationRef.current
+    try {
+      await releaseCamera()
+      if (isStopped()) return
+      if (canUseBarcodeDetector() && videoRef.current) {
+        try {
+          const stream = await requestCameraStream()
+          if (isStopped()) {
+            stopStream(stream)
+            return
+          }
+          nativeStreamRef.current = stream
+          await startNativeDecode(videoRef.current, stream, handleDetected, isStopped)
+          if (!isStopped()) {
+            setEngine('native')
+            setStatus('Point the camera at the barcode')
+            setError('')
+          }
+          return
+        } catch (err) {
+          console.warn('Native barcode detector unavailable, trying html5-qrcode:', err)
+          stopStream(nativeStreamRef.current)
+          nativeStreamRef.current = null
+          setEngine('html5')
+        }
+      } else {
+        setEngine('html5')
+      }
+      html5Ref.current = await startHtml5QrcodeScanner({
+        elementId: fallbackIdRef.current,
+        onDetected: handleDetected
+      })
+      if (!isStopped()) {
+        setStatus('Point the camera at the barcode')
+        setError('')
+      }
+    } catch (err) {
+      console.error('Barcode scanner failed to start:', err)
+      if (!isStopped()) {
+        setStatus('')
+        setError(cameraErrorMessage(err))
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div
       onClick={onClose}
@@ -209,12 +252,12 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
         background: 'rgba(0, 0, 0, 0.72)',
         display: 'flex',
         alignItems: 'flex-end',
-        zIndex: 10000,
-        animation: 'fadeIn 0.2s ease'
+        zIndex: 10000
       }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        data-testid="barcode-scanner"
         style={{
           background: '#111827',
           color: 'white',
@@ -223,9 +266,10 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
           paddingBottom: isMobile ? 'calc(20px + env(safe-area-inset-bottom))' : '24px',
           maxWidth: isMobile ? '100%' : '520px',
           width: '100%',
+          maxHeight: '92dvh',
+          overflowY: 'auto',
           margin: isMobile ? '0' : '16px auto',
           boxShadow: '0 -10px 25px -5px rgba(0, 0, 0, 0.3)',
-          animation: 'slideUp 0.3s ease',
           position: 'relative'
         }}
       >
@@ -259,52 +303,80 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
         </p>
 
         <div
+          data-testid="scanner-preview"
           style={{
             position: 'relative',
             width: '100%',
-            aspectRatio: '4 / 3',
+            height: SCANNER_PREVIEW_HEIGHT,
+            minHeight: SCANNER_PREVIEW_HEIGHT,
             background: '#000',
             borderRadius: '12px',
             overflow: 'hidden',
             marginBottom: '16px'
           }}
         >
-          <video
-            ref={videoRef}
-            playsInline
-            muted
-            autoPlay
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-          />
-          <div id={fallbackIdRef.current} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
           <div
-            aria-hidden="true"
+            id={fallbackIdRef.current}
+            data-testid="html5-scanner"
             style={{
-              position: 'absolute',
-              left: '10%',
-              right: '10%',
-              top: '38%',
-              height: '24%',
-              border: '2px solid rgba(102, 126, 234, 0.95)',
-              borderRadius: '8px',
-              pointerEvents: 'none',
-              boxShadow: '0 0 0 9999px rgba(0,0,0,0.28)'
+              position: 'relative',
+              width: '100%',
+              height: '100%',
+              minHeight: SCANNER_PREVIEW_HEIGHT
             }}
           />
+          {engine === 'native' && (
+            <video
+              ref={(node) => {
+                videoRef.current = node
+                if (node) prepareVideoElement(node)
+              }}
+              data-testid="native-scanner-video"
+              playsInline
+              muted
+              autoPlay
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                background: '#000'
+              }}
+            />
+          )}
         </div>
 
         {error && (
-          <div style={{
-            background: 'rgba(239, 68, 68, 0.18)',
-            color: '#fecaca',
-            padding: '10px 12px',
-            borderRadius: '8px',
-            fontSize: '14px',
-            marginBottom: '12px'
-          }}>
+          <div
+            role="alert"
+            data-testid="scanner-error"
+            style={{
+              background: 'rgba(239, 68, 68, 0.18)',
+              color: '#fecaca',
+              padding: '10px 12px',
+              borderRadius: '8px',
+              fontSize: '14px',
+              marginBottom: '12px'
+            }}
+          >
             {error}
           </div>
         )}
+
+        <button
+          onClick={enableCamera}
+          disabled={busy}
+          data-testid="enable-camera"
+          style={{
+            ...primaryButtonStyle(!busy, isMobile, '#0ea5e9'),
+            width: '100%',
+            flex: 'none',
+            marginBottom: '16px'
+          }}
+        >
+          {busy ? 'Starting camera…' : 'Enable camera'}
+        </button>
 
         <label style={{ display: 'block', marginBottom: '6px', fontSize: '14px', fontWeight: 600 }}>
           Or type the barcode
@@ -314,6 +386,7 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
             type="text"
             inputMode="numeric"
             autoComplete="off"
+            data-testid="manual-barcode"
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
             onKeyDown={(e) => {
@@ -327,6 +400,7 @@ export default function BarcodeScanner({ isOpen, onDetected, onClose, isMobile }
           />
           <button
             onClick={submitManual}
+            data-testid="lookup-barcode"
             style={{ ...primaryButtonStyle(true, isMobile, '#10b981'), flex: '0 0 auto', minWidth: '88px' }}
           >
             Look up
@@ -362,8 +436,7 @@ export function ExistingBottleSheet({ item, onBump, onClose, isMobile }) {
         background: 'rgba(0, 0, 0, 0.5)',
         display: 'flex',
         alignItems: 'flex-end',
-        zIndex: 10000,
-        animation: 'fadeIn 0.2s ease'
+        zIndex: 10000
       }}
     >
       <div
@@ -377,7 +450,7 @@ export function ExistingBottleSheet({ item, onBump, onClose, isMobile }) {
           width: '100%',
           margin: isMobile ? '0' : '16px auto',
           boxShadow: '0 -10px 25px -5px rgba(0, 0, 0, 0.1)',
-          animation: 'slideUp 0.3s ease'
+          position: 'relative'
         }}
       >
         <h2 style={{ margin: '0 0 8px 0', fontSize: isMobile ? '20px' : '18px' }}>Already in inventory</h2>
