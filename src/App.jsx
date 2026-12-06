@@ -17,6 +17,7 @@ import {
   parseBottleCount,
   productToInventoryItem
 } from '../shared/barcode.js'
+import { findShoppingMatches, removeShoppingIndices } from '../shared/shoppingMatch.js'
 import { applyTheme, persistDarkMode, readStoredDarkMode, resolveDarkMode } from './theme'
 import { beginUserMedia, stopStream } from './camera'
 
@@ -402,7 +403,7 @@ const RecipeBuilder = memo(function RecipeBuilder({ recipe, inventory, onSave, o
 });
 
 // Add Inventory Item Modal Component
-function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAnother, onSaveAndClose, bottleUnit, remainingUnit, onBottleUnitChange, onRemainingUnitChange, isMobile, isGenerating, lookupStatus, lookupSource }) {
+function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAnother, onSaveAndClose, bottleUnit, remainingUnit, onBottleUnitChange, onRemainingUnitChange, isMobile, isGenerating, lookupStatus, lookupSource, shoppingMatches = [], selectedShoppingMatchIndices = null, onToggleShoppingMatch = null }) {
   if (!isOpen) return null
 
   const fieldInputStyle = {
@@ -490,6 +491,52 @@ function AddInventoryModal({ isOpen, onClose, item, onUpdateItem, onSaveAndAddAn
             fontSize: '14px'
           }}>
             {lookupStatus || `Prefill from ${lookupSource}. Edit anything that looks off, then save.`}
+          </div>
+        )}
+
+        {shoppingMatches.length > 0 && selectedShoppingMatchIndices && onToggleShoppingMatch && (
+          <div
+            data-testid="shopping-matches"
+            style={{
+              marginBottom: '16px',
+              padding: '12px',
+              borderRadius: '8px',
+              background: 'var(--surface-muted)',
+              border: '1px solid var(--border)'
+            }}
+          >
+            <div style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>
+              {shoppingMatches.length === 1
+                ? 'Clear from shopping list?'
+                : `${shoppingMatches.length} shopping-list items match — pick any to clear:`}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {shoppingMatches.map(({ index, item: shopItem }) => {
+                const label = [shopItem.brand, shopItem.name].filter(Boolean).join(' ') || shopItem.name
+                return (
+                  <label
+                    key={index}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      fontSize: '14px',
+                      cursor: 'pointer',
+                      minHeight: '32px'
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      data-testid={`shopping-match-${index}`}
+                      checked={selectedShoppingMatchIndices.has(index)}
+                      onChange={(e) => onToggleShoppingMatch(index, e.target.checked)}
+                      style={{ width: '18px', height: '18px', flexShrink: 0 }}
+                    />
+                    <span>{label}</span>
+                  </label>
+                )
+              })}
+            </div>
           </div>
         )}
 
@@ -1376,6 +1423,11 @@ function App() {
   const [persistModalOnSave, setPersistModalOnSave] = useState(false)
   const lookupRequestId = useRef(0)
 
+  // When the Add-Inventory modal is open, surface the shopping-list entries
+  // that match what the user is about to save so they (or we) can clear them.
+  const [shoppingMatches, setShoppingMatches] = useState([])
+  const [selectedShoppingMatchIndices, setSelectedShoppingMatchIndices] = useState(() => new Set())
+
   const messagesEndRef = useRef(null)
   const chatContainerRef = useRef(null) // For pull-to-refresh
 
@@ -1535,56 +1587,90 @@ function App() {
     }
   }, [shoppingList, dataLoaded.shopping])
 
-  // Auto-remove shopping list items when they appear in inventory
+  // One-shot sync at load time: drop shopping entries that are already covered
+  // by something in inventory (e.g. stale leftovers from before this fix).
+  // We deliberately do NOT re-run this on every inventory change — that would
+  // undo a user's explicit choice in the add-confirmation modal below.
+  const initialShoppingSyncRan = useRef(false)
   useEffect(() => {
-    if (shoppingList.length === 0 || inventory.length === 0 || !dataLoaded.shopping) return
+    if (initialShoppingSyncRan.current) return
+    if (!dataLoaded.shopping) return
+    if (shoppingList.length === 0 || inventory.length === 0) return
+    initialShoppingSyncRan.current = true
 
-    const itemsToRemove = shoppingList.filter(shopItem => {
-      return inventory.some(invItem => {
-        const shopNameLower = shopItem.name.toLowerCase().trim()
-        const invNameLower = invItem.name.toLowerCase().trim()
-        const invTypeLower = (invItem.type || '').toLowerCase().trim()
-        const invBrandLower = (invItem.brand || '').toLowerCase().trim()
-
-        // Match logic (in order of specificity):
-        // 1. Exact name match (e.g., "Grey Goose Vodka" === "Grey Goose Vodka")
-        if (invNameLower === shopNameLower) return true
-
-        // 2. Shopping item matches inventory type exactly (e.g., "vodka" === type:"Vodka")
-        if (invTypeLower === shopNameLower) return true
-
-        // 3. Brand + name match for specific branded items
-        if (invBrandLower && shopItem.brand) {
-          const shopBrandLower = shopItem.brand.toLowerCase().trim()
-          if (invBrandLower === shopBrandLower && invNameLower === shopNameLower) {
-            return true
-          }
-        }
-
-        // 4. Smart substring match: Shopping item is a "word" contained in inventory name
-        //    AND shopping item is at least 4 chars (prevents matching "gin" in "ginger")
-        //    Example: shopping "vodka" matches inventory "Grey Goose Vodka"
-        if (shopNameLower.length >= 4) {
-          // Use word boundaries to prevent false matches
-          const wordBoundaryPattern = new RegExp(`\\b${shopNameLower}\\b`)
-          if (wordBoundaryPattern.test(invNameLower)) return true
-
-          // Also check if shopping item matches the type as a word
-          if (wordBoundaryPattern.test(invTypeLower)) return true
-        }
-
-        return false
-      })
+    const indicesToDrop = new Set()
+    inventory.forEach((invItem) => {
+      findShoppingMatches(shoppingList, invItem).forEach((idx) => indicesToDrop.add(idx))
     })
-
-    if (itemsToRemove.length > 0) {
-      console.log(`[Shopping] Auto-removing ${itemsToRemove.length} item(s) (now in inventory):`, itemsToRemove)
-      const updatedList = shoppingList.filter(shopItem =>
-        !itemsToRemove.some(removed => removed.name === shopItem.name)
-      )
-      setShoppingList(updatedList)
+    if (indicesToDrop.size > 0) {
+      console.log(`[Shopping] Initial sync: removing ${indicesToDrop.size} stale item(s) already in inventory`)
+      setShoppingList(removeShoppingIndices(shoppingList, [...indicesToDrop]))
     }
   }, [inventory, shoppingList, dataLoaded.shopping])
+
+  // Keep the shopping-match preview in the Add Inventory modal in sync with
+  // what the user is about to add. Runs whenever the modal item or shopping
+  // list changes, while the modal is open.
+  const userToggledShoppingMatch = useRef(false)
+  useEffect(() => {
+    if (!addItemModalOpen) {
+      if (shoppingMatches.length > 0) setShoppingMatches([])
+      if (selectedShoppingMatchIndices.size > 0) setSelectedShoppingMatchIndices(new Set())
+      userToggledShoppingMatch.current = false
+      return
+    }
+    const matchedIndices = findShoppingMatches(shoppingList, modalItem)
+    const resolved = matchedIndices
+      .map((index) => ({ index, item: shoppingList[index] }))
+      .filter((entry) => Boolean(entry.item))
+    setShoppingMatches(resolved)
+    const matchedSet = new Set(matchedIndices)
+    setSelectedShoppingMatchIndices((prev) => {
+      // Once the user toggles any checkbox, keep their choices (intersected
+      // with the latest set of matches) instead of re-preselecting on every
+      // keystroke.
+      if (userToggledShoppingMatch.current) {
+        const next = new Set()
+        prev.forEach((idx) => { if (matchedSet.has(idx)) next.add(idx) })
+        return next
+      }
+      return matchedSet
+    })
+  }, [addItemModalOpen, modalItem.name, modalItem.brand, modalItem.type, shoppingList])
+
+  const toggleShoppingMatch = (index, checked) => {
+    userToggledShoppingMatch.current = true
+    setSelectedShoppingMatchIndices((prev) => {
+      const next = new Set(prev)
+      if (checked) next.add(index)
+      else next.delete(index)
+      return next
+    })
+  }
+
+  // Remove the user-selected shopping matches, both in local state and in the
+  // backend KV store. Returns true if anything was removed.
+  const clearSelectedShoppingMatches = async () => {
+    if (!selectedShoppingMatchIndices || selectedShoppingMatchIndices.size === 0) return false
+    const indices = [...selectedShoppingMatchIndices]
+    const updated = removeShoppingIndices(shoppingList, indices)
+    if (updated.length === shoppingList.length) return false
+    setShoppingList(updated)
+    // Persist immediately so a mobile reload doesn't bring them back.
+    await saveShopping(updated)
+    return true
+  }
+
+  // Silent variant for bump-existing-bottle: compute matches against the
+  // current shopping list and remove them without a picker.
+  const clearShoppingMatchesFor = async (invItem) => {
+    if (shoppingList.length === 0) return
+    const indices = findShoppingMatches(shoppingList, invItem)
+    if (indices.length === 0) return
+    const updated = removeShoppingIndices(shoppingList, indices)
+    setShoppingList(updated)
+    await saveShopping(updated)
+  }
 
   // Save chat messages to backend
   useEffect(() => {
@@ -1887,9 +1973,13 @@ function App() {
     const nextInventory = [...inventory]
     nextInventory[match.index] = bumpBottleCount(nextInventory[match.index])
     setInventory(nextInventory)
+    const bumpedItem = nextInventory[match.index]
     setScanMatch(null)
     hapticFeedback('success')
     await saveInventory(nextInventory, { keepEditing: editingInventory })
+    // Re-scanning an existing bottle still means "I just bought another" --
+    // clear any shopping-list entries that refer to it.
+    await clearShoppingMatchesFor(bumpedItem)
   }
 
   const saveModalItem = async () => {
@@ -1932,6 +2022,7 @@ function App() {
   const saveAndAddAnother = async () => {
     const shouldPersist = persistModalOnSave
     const newInventory = await saveModalItem()
+    await clearSelectedShoppingMatches()
     if (shouldPersist && newInventory) {
       await saveInventory(newInventory, { keepEditing: true })
       closeAddItemModal()
@@ -1949,6 +2040,7 @@ function App() {
   const saveAndClose = async () => {
     const shouldPersist = persistModalOnSave
     const newInventory = await saveModalItem()
+    await clearSelectedShoppingMatches()
     closeAddItemModal()
     if (shouldPersist && newInventory) {
       await saveInventory(newInventory, { keepEditing: editingInventory })
@@ -4348,6 +4440,9 @@ function App() {
         isGenerating={generatingNotes}
         lookupStatus={lookupStatus}
         lookupSource={lookupSource}
+        shoppingMatches={shoppingMatches}
+        selectedShoppingMatchIndices={selectedShoppingMatchIndices}
+        onToggleShoppingMatch={toggleShoppingMatch}
       />
 
       <BarcodeScanner
