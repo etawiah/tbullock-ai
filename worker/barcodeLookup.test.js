@@ -26,6 +26,39 @@ describe('Open Food Facts mapping', () => {
     })
   })
 
+  it('strips a size trailing the title and keeps the structured size', () => {
+    const mapped = mapOpenFoodFactsProduct({
+      status: 1,
+      code: '0001112223334',
+      product: {
+        product_name: 'La Marca Prosecco 750ml',
+        brands: 'La Marca',
+        categories: 'Beverages, Sparkling wines, Prosecco',
+        quantity: '750 ml'
+      }
+    }, '0001112223334')
+
+    expect(mapped.name).toBe('La Marca Prosecco')
+    expect(mapped.bottleSizeMl).toBe('750')
+    expect(mapped.type).toBe('Wine')
+  })
+
+  it('parses a title volume when no structured quantity is provided', () => {
+    const mapped = mapOpenFoodFactsProduct({
+      status: 1,
+      code: '0001112223335',
+      product: {
+        product_name: 'Captain Morgan Spiced Rum 1.75L',
+        brands: 'Captain Morgan',
+        categories: 'Beverages, Rums'
+      }
+    }, '0001112223335')
+
+    expect(mapped.name).toBe('Captain Morgan Spiced Rum')
+    expect(mapped.bottleSizeMl).toBe('1750')
+    expect(mapped.type).toBe('Rum')
+  })
+
   it('returns null when the product is missing', () => {
     expect(mapOpenFoodFactsProduct({ status: 0 }, '123')).toBeNull()
   })
@@ -48,6 +81,32 @@ describe('UPCitemdb mapping', () => {
       bottleSizeMl: '1000',
       barcode: '0085272008148'
     })
+  })
+
+  it('parses size from the title when UPCitemdb omits a size field', () => {
+    const mapped = mapUpcItemDbItem({
+      title: 'Grey Goose Vodka 1.75L',
+      brand: 'Grey Goose',
+      category: 'Vodka',
+      ean: '0080480280017'
+    }, '80480280017')
+
+    expect(mapped.name).toBe('Grey Goose Vodka')
+    expect(mapped.bottleSizeMl).toBe('1750')
+    expect(mapped.type).toBe('Vodka')
+  })
+
+  it('still strips a trailing size token when size is also structured', () => {
+    const mapped = mapUpcItemDbItem({
+      title: 'Hendricks Gin (750 ml)',
+      brand: 'Hendricks',
+      category: 'Gin',
+      size: '750ml',
+      ean: '0012345678905'
+    }, '12345678905')
+
+    expect(mapped.name).toBe('Hendricks Gin')
+    expect(mapped.bottleSizeMl).toBe('750')
   })
 })
 
