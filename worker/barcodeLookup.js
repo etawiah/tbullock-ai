@@ -2,6 +2,7 @@ import {
   abvToProof,
   barcodeKeys,
   cleanText,
+  extractVolumeMl,
   findCatalogHit,
   inferSpiritType,
   isPlausibleBarcode,
@@ -35,19 +36,36 @@ function withTimeout(fetchImpl, url, options = {}, timeoutMs = LOOKUP_TIMEOUT_MS
   })
 }
 
+// Prefer a structured size from the lookup API; if none is provided, pull a
+// size token out of the title. In both cases strip the token from the display
+// name so Eugene doesn't see "Brand Prosecco 750ml" as the item name.
+function resolveNameAndSize(rawName, structuredSizeRaw) {
+  const structured = parseQuantityToMl(structuredSizeRaw || '')
+  const parsed = extractVolumeMl(rawName)
+  const cleanedName = cleanText(parsed.cleaned || rawName)
+  const sizeFromTitle = parsed.mlValue ? String(parsed.mlValue) : ''
+  return {
+    name: cleanedName,
+    bottleSizeMl: structured || sizeFromTitle || ''
+  }
+}
+
 export function mapOpenFoodFactsProduct(data, barcode) {
   const product = data?.product
   if (!product || data?.status === 0) return null
 
-  const name = cleanText(
+  const rawName = cleanText(
     product.product_name_en ||
     product.product_name ||
     product.generic_name ||
     ''
   )
-  if (!name) return null
+  if (!rawName) return null
 
   const brand = cleanText(String(product.brands || '').split(',')[0] || '')
+  const { name, bottleSizeMl } = resolveNameAndSize(rawName, product.quantity)
+  if (!name) return null
+
   const categoryText = [
     product.categories,
     ...(Array.isArray(product.categories_tags) ? product.categories_tags : []),
@@ -61,14 +79,17 @@ export function mapOpenFoodFactsProduct(data, barcode) {
     brand,
     type: inferSpiritType(categoryText),
     proof: abvToProof(abv),
-    bottleSizeMl: parseQuantityToMl(product.quantity || ''),
+    bottleSizeMl,
     barcode: normalizeBarcode(data.code || barcode)
   }
 }
 
 export function mapUpcItemDbItem(item, barcode) {
   if (!item) return null
-  const name = cleanText(item.title || '')
+  const rawName = cleanText(item.title || '')
+  if (!rawName) return null
+
+  const { name, bottleSizeMl } = resolveNameAndSize(rawName, item.size)
   if (!name) return null
 
   return {
@@ -76,7 +97,7 @@ export function mapUpcItemDbItem(item, barcode) {
     brand: cleanText(item.brand || ''),
     type: inferSpiritType([item.category, item.title, item.brand].join(' ')),
     proof: '',
-    bottleSizeMl: parseQuantityToMl(item.size || ''),
+    bottleSizeMl,
     barcode: normalizeBarcode(item.ean || item.upc || barcode)
   }
 }

@@ -6,6 +6,7 @@ import {
   bumpBottleCount,
   catalogEntryFromItem,
   expandUpcE,
+  extractVolumeMl,
   findCatalogHit,
   findInventoryByBarcode,
   inferSpiritType,
@@ -119,6 +120,83 @@ describe('quantity bumping', () => {
     const next = bumpBottleCount({ bottleCount: '3', amountRemaining: '100' })
     expect(next.bottleCount).toBe('4')
     expect(next.amountRemaining).toBe('100')
+  })
+})
+
+describe('extractVolumeMl', () => {
+  const cases = [
+    // Common bottle sizes trailing the product name.
+    ['La Marca Prosecco 750ml', 750, 'La Marca Prosecco'],
+    ['La Marca Prosecco 750 ml', 750, 'La Marca Prosecco'],
+    ['La Marca Prosecco 750mL', 750, 'La Marca Prosecco'],
+    ['Captain Morgan Spiced Rum 1.75L', 1750, 'Captain Morgan Spiced Rum'],
+    ['Tito\'s Handmade Vodka (750 ml)', 750, 'Tito\'s Handmade Vodka'],
+    ['Patrón Silver Tequila - 1 L', 1000, 'Patrón Silver Tequila'],
+    ['Smirnoff Mini 50ml', 50, 'Smirnoff Mini'],
+    ['Grey Goose 1.5 L Vodka', 1500, 'Grey Goose Vodka'],
+    ['Woodford Reserve 25.4 fl oz', 751, 'Woodford Reserve'],
+    ['Angel\'s Envy 375ml Half Bottle', 375, 'Angel\'s Envy Half Bottle'],
+    ['Hendricks Gin 70cl', 700, 'Hendricks Gin'],
+    ['Pinch of Bitters 50 mL', 50, 'Pinch of Bitters'],
+    ['Dom Perignon Champagne 1.75 L Brut', 1750, 'Dom Perignon Champagne Brut'],
+    ['Suze Aperitif 1,0 L', 1000, 'Suze Aperitif'],
+    ['Bulleit Bourbon 750ML', 750, 'Bulleit Bourbon'],
+    ['Veuve Clicquot Yellow Label 750 ML.', 750, 'Veuve Clicquot Yellow Label .'],
+
+    // No size token -- cleaned string is the original (trimmed if needed).
+    ['Tito\'s Handmade Vodka', null, 'Tito\'s Handmade Vodka'],
+    ['Lillet Rouge Aperitif Wine', null, 'Lillet Rouge Aperitif Wine']
+  ]
+
+  it.each(cases)('parses "%s" -> %sml / "%s"', (input, expectedMl, expectedName) => {
+    const result = extractVolumeMl(input)
+    expect(result.mlValue).toBe(expectedMl)
+    expect(result.cleaned).toBe(expectedName)
+  })
+
+  it('returns an empty payload for nullish input', () => {
+    expect(extractVolumeMl(null)).toEqual({ mlValue: null, cleaned: '' })
+    expect(extractVolumeMl(undefined)).toEqual({ mlValue: null, cleaned: '' })
+  })
+
+  it('does not false-match "L" or "oz" tokens without a leading digit', () => {
+    expect(extractVolumeMl('La Marca Prosecco').mlValue).toBeNull()
+    expect(extractVolumeMl('Grand Marnier Cordon Rouge').mlValue).toBeNull()
+  })
+})
+
+describe('productToInventoryItem size stripping', () => {
+  it('uses a structured size over the title when both are present', () => {
+    const item = productToInventoryItem({
+      name: 'La Marca Prosecco 750ml',
+      bottleSizeMl: '750',
+      type: 'Wine'
+    }, '123')
+    expect(item.name).toBe('La Marca Prosecco')
+    expect(item.bottleSizeMl).toBe('750')
+    expect(item.amountRemaining).toBe('750')
+  })
+
+  it('parses size from the title when no structured size is provided', () => {
+    const item = productToInventoryItem({
+      name: 'Hendricks Gin 1L',
+      type: 'Gin'
+    }, '456')
+    expect(item.name).toBe('Hendricks Gin')
+    expect(item.bottleSizeMl).toBe('1000')
+    // Fresh bottles are stored as "full" (remaining == size).
+    expect(item.amountRemaining).toBe('1000')
+  })
+
+  it('leaves the name alone when the title has no size', () => {
+    const item = productToInventoryItem({
+      name: 'Tito\'s Handmade Vodka',
+      type: 'Vodka',
+      bottleSizeMl: '750'
+    }, '789')
+    expect(item.name).toBe('Tito\'s Handmade Vodka')
+    expect(item.bottleSizeMl).toBe('750')
+    expect(item.amountRemaining).toBe('750')
   })
 })
 

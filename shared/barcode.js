@@ -186,6 +186,57 @@ export function parseQuantityToMl(raw) {
   return String(Math.round(amount))
 }
 
+// Match a size token like "750 ml", "1.75L", "25.4 fl oz", "70cl".
+// Case-insensitive; requires a digit before the unit so bare "L" or "oz"
+// inside a product name won't false-match.
+const VOLUME_TOKEN_SOURCE =
+  '(\\d+(?:[.,]\\d+)?)\\s*(ml|cl|l|liters?|litres?|fl\\.?\\s*oz|floz|oz)\\b'
+const VOLUME_TOKEN_REGEX = new RegExp(VOLUME_TOKEN_SOURCE, 'gi')
+// Same token plus optional surrounding separators/parens so we can strip the
+// size cleanly out of a product title.
+const VOLUME_TOKEN_STRIP_REGEX = new RegExp(
+  `\\s*[\\(\\[\\-·\\|,–—]?\\s*${VOLUME_TOKEN_SOURCE}\\s*[\\)\\]\\-·\\|,–—]?\\s*`,
+  'gi'
+)
+
+function volumeTokenToMl(amountRaw, unitRaw) {
+  const amount = parseFloat(String(amountRaw).replace(',', '.'))
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  const unit = String(unitRaw).toLowerCase().replace(/\s+/g, '').replace(/\./g, '')
+  if (unit === 'l' || unit.startsWith('liter') || unit.startsWith('litre')) {
+    return Math.round(amount * 1000)
+  }
+  if (unit === 'cl') return Math.round(amount * 10)
+  if (unit.includes('oz')) return Math.round(amount * 29.5735)
+  return Math.round(amount)
+}
+
+// Extract a bottle volume out of a free-form string (typically a product
+// title) and return both the parsed millilitre value and a version of the
+// string with the size token (plus leftover separators/parens) removed.
+export function extractVolumeMl(text) {
+  if (text == null) return { mlValue: null, cleaned: '' }
+  const source = String(text)
+  VOLUME_TOKEN_REGEX.lastIndex = 0
+  const matches = []
+  let m
+  while ((m = VOLUME_TOKEN_REGEX.exec(source)) !== null) {
+    matches.push(m)
+    if (m.index === VOLUME_TOKEN_REGEX.lastIndex) VOLUME_TOKEN_REGEX.lastIndex++
+  }
+  if (matches.length === 0) return { mlValue: null, cleaned: source }
+  // Prefer the last match: bottle sizes almost always trail the product name.
+  const last = matches[matches.length - 1]
+  const mlValue = volumeTokenToMl(last[1], last[2])
+  VOLUME_TOKEN_STRIP_REGEX.lastIndex = 0
+  const cleaned = source
+    .replace(VOLUME_TOKEN_STRIP_REGEX, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\-·|,–—]+|[\s\-·|,–—]+$/g, '')
+    .trim()
+  return { mlValue, cleaned }
+}
+
 export function abvToProof(abv) {
   const value = parseFloat(abv)
   if (!Number.isFinite(value) || value <= 0) return ''
@@ -193,14 +244,29 @@ export function abvToProof(abv) {
 }
 
 export function productToInventoryItem(product = {}, barcode = '') {
-  const size = product.bottleSizeMl ? String(product.bottleSizeMl) : ''
+  const structuredSize = product.bottleSizeMl ? String(product.bottleSizeMl) : ''
+  const rawName = product.name ? String(product.name) : ''
+
+  // Defensive cleanup: if the name still contains a size token (worker should
+  // have already stripped it, but catalog hits and unknown providers may not),
+  // extract it and remove the token from the display name.
+  let name = rawName
+  let size = structuredSize
+  if (rawName) {
+    const parsed = extractVolumeMl(rawName)
+    if (parsed.cleaned !== rawName) name = parsed.cleaned
+    if (!size && parsed.mlValue) size = String(parsed.mlValue)
+  }
+
   const type = SPIRIT_TYPES.includes(product.type) ? product.type : inferSpiritType(product.type || '')
   return {
     type: type || 'Other',
     brand: product.brand ? String(product.brand) : '',
-    name: product.name ? String(product.name) : '',
+    name,
     proof: product.proof === 0 || product.proof ? String(product.proof) : '',
     bottleSizeMl: size,
+    // A freshly-scanned bottle is "full" by default -- a known bottle size is
+    // the best approximation we have for that.
     amountRemaining: product.amountRemaining ? String(product.amountRemaining) : size,
     flavorNotes: product.flavorNotes ? String(product.flavorNotes) : '',
     barcode: normalizeBarcode(barcode || product.barcode),
