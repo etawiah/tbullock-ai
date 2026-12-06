@@ -8,6 +8,7 @@ import {
   stopStream,
   withTimeout
 } from '../camera.js'
+import { shouldShowEnableCamera } from '../scannerUi.js'
 
 const SCANNER_PREVIEW_HEIGHT = 240
 
@@ -56,6 +57,8 @@ export default function BarcodeScanner({
   const [stage, setStage] = useState('')
   const [busy, setBusy] = useState(false)
   const [liveFailed, setLiveFailed] = useState(false)
+  const [cameraLive, setCameraLive] = useState(false)
+  const [starting, setStarting] = useState(() => Boolean(streamPromise))
   const [decodingPhoto, setDecodingPhoto] = useState(false)
 
   const onDetectedRef = useRef(onDetected)
@@ -88,6 +91,8 @@ export default function BarcodeScanner({
     setError('')
     setLiveFailed(false)
     setBusy(false)
+    setCameraLive(false)
+    setStarting(Boolean(streamPromise))
     setStage(streamPromise ? 'permission/getUserMedia' : '')
     setStatus(streamPromise ? 'Starting camera…' : 'Take a photo of the barcode, or type it.')
 
@@ -99,6 +104,8 @@ export default function BarcodeScanner({
       if (cancelled || isStopped()) return
       console.error('Barcode scanner failed to start:', err)
       releaseCamera()
+      setCameraLive(false)
+      setStarting(false)
       setLiveFailed(true)
       setBusy(false)
       setStage('')
@@ -110,6 +117,8 @@ export default function BarcodeScanner({
       releaseCamera()
       if (cancelled || isStopped()) return
       if (!streamPromise) {
+        setStarting(false)
+        setCameraLive(false)
         setLiveFailed(true)
         return
       }
@@ -146,6 +155,8 @@ export default function BarcodeScanner({
         setError('')
         setLiveFailed(false)
         setBusy(false)
+        setStarting(false)
+        setCameraLive(true)
       } catch (err) {
         fail(err)
       }
@@ -158,6 +169,8 @@ export default function BarcodeScanner({
       stoppedRef.current = true
       startGenerationRef.current += 1
       releaseCamera()
+      setCameraLive(false)
+      setStarting(false)
     }
   }, [isOpen, streamPromise])
 
@@ -177,11 +190,15 @@ export default function BarcodeScanner({
     setBusy(true)
     setError('')
     setLiveFailed(false)
+    setCameraLive(false)
+    setStarting(true)
     setStatus('Starting camera…')
     try {
       onRequestCamera()
     } catch (err) {
       setBusy(false)
+      setStarting(false)
+      setCameraLive(false)
       setLiveFailed(true)
       setError(cameraErrorMessage(err))
     }
@@ -357,19 +374,21 @@ export default function BarcodeScanner({
           />
         </label>
 
-        <button
-          onClick={enableCamera}
-          disabled={busy}
-          data-testid="enable-camera"
-          style={{
-            ...primaryButtonStyle(!busy, isMobile, '#0ea5e9'),
-            width: '100%',
-            flex: 'none',
-            marginBottom: '16px'
-          }}
-        >
-          {busy ? 'Starting camera…' : 'Enable camera'}
-        </button>
+        {shouldShowEnableCamera({ cameraLive, starting, liveFailed }) && (
+          <button
+            onClick={enableCamera}
+            disabled={busy}
+            data-testid="enable-camera"
+            style={{
+              ...primaryButtonStyle(!busy, isMobile, '#0ea5e9'),
+              width: '100%',
+              flex: 'none',
+              marginBottom: '16px'
+            }}
+          >
+            {busy ? 'Starting camera…' : 'Enable camera'}
+          </button>
+        )}
 
         <label style={{ display: 'block', marginBottom: '6px', fontSize: '14px', fontWeight: 600 }}>
           Or type the barcode
